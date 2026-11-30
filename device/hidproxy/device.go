@@ -265,7 +265,9 @@ var (
 	errAlreadyAttached = errors.New("hidproxy: a client is already attached")
 )
 
-// Serve attaches conn as the client and handles its frames until it disconnects; only one client at a time.
+// Serve attaches conn as the client and handles its frames until it disconnects; only one client at a time. A client
+// that leaves takes its unread input with it: its reports may be one-shot events (a press without its release), so a
+// later client starts with empty queues and sends the current state first.
 func (p *HIDProxy) Serve(conn net.Conn) error {
 	p.mu.Lock()
 	if p.client != nil {
@@ -278,6 +280,8 @@ func (p *HIDProxy) Serve(conn net.Conn) error {
 
 	defer func() {
 		p.mu.Lock()
+		// Under the lock, so the next client can't attach and queue input before this one's is gone.
+		p.discardQueuedInput()
 		p.client = nil
 		p.attached = make(chan struct{})
 		for seq, answer := range p.pending {
@@ -309,6 +313,20 @@ func (p *HIDProxy) Serve(conn net.Conn) error {
 			}
 		default:
 			return fmt.Errorf("hidproxy: unknown frame kind 0x%02X from the client", f.Kind)
+		}
+	}
+}
+
+// discardQueuedInput empties every IN queue. Only the attached client's Serve fills them, so after its read loop
+// ended nothing refills them before the next client attaches.
+func (p *HIDProxy) discardQueuedInput() {
+	for _, queue := range p.inQueues {
+		for drained := false; !drained; {
+			select {
+			case <-queue:
+			default:
+				drained = true
+			}
 		}
 	}
 }

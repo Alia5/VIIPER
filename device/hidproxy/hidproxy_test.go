@@ -369,6 +369,19 @@ func TestAClientCanAttachAgainAfterADisconnect(t *testing.T) {
 	assert.Equal(t, []byte{1, 1}, in(p, 1, time.Second))
 }
 
+func TestAClientsUnreadInputLeavesWithIt(t *testing.T) {
+	p, err := New(smallOptions())
+	require.NoError(t, err)
+	first, done := attach(t, p)
+	write(t, first, Frame{Kind: FrameInput, Interface: 0, Payload: []byte{1, 0xA}})
+	_ = first.Close()
+	<-done
+	second, _ := attach(t, p)
+	write(t, second, Frame{Kind: FrameInput, Interface: 0, Payload: []byte{1, 0xB}})
+	assert.Equal(t, []byte{1, 0xB}, in(p, 1, time.Second), "the host reads the new client's report, not the old one's")
+	assert.Nil(t, in(p, 1, 50*time.Millisecond), "and nothing after it")
+}
+
 func TestBadFramesEndTheStream(t *testing.T) {
 	p, err := New(smallOptions())
 	require.NoError(t, err)

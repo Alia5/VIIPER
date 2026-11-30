@@ -41,4 +41,6 @@ Frames both ways: kind (1 byte), interface number (1 byte), payload length (uint
   other CDC requests such as `SEND_BREAK`, vendor and unknown class requests) goes to the client, which answers within
   1 s. VIIPER's server can't stall a request: no client within that time, or a refusal, answers with an empty,
   successful data stage.
-- One client at a time; another stream to the same device is refused until the first one ends.
+- One client at a time; another stream to the same device is refused until the first one ends. Input the host
+  hasn't read when a client disconnects is discarded: a later client starts with empty queues and should send the
+  device's current state first.
