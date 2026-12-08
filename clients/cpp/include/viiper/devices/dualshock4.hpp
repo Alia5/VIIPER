@@ -162,10 +162,12 @@ namespace viiper
                 buf.push_back(static_cast<std::uint8_t>((touch1x >> 8) & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>(touch1y & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>((touch1y >> 8) & 0xFF));
+				buf.push_back(static_cast<std::uint8_t>(touch1active));
                 buf.push_back(static_cast<std::uint8_t>(touch2x & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>((touch2x >> 8) & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>(touch2y & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>((touch2y >> 8) & 0xFF));
+				buf.push_back(static_cast<std::uint8_t>(touch2active));
                 buf.push_back(static_cast<std::uint8_t>(gyrox & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>((gyrox >> 8) & 0xFF));
                 buf.push_back(static_cast<std::uint8_t>(gyroy & 0xFF));
