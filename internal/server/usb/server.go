@@ -667,6 +667,8 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 	var respMu sync.Mutex
 	lastInResp := map[uint32][]byte{}
 
+	inReplyMu := map[uint32]*sync.Mutex{}
+
 	var outPayloadScratch []byte
 	isoDue := map[uint32]time.Time{}
 
@@ -843,9 +845,19 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 			pending[seq] = urbCancel
 			pendingMu.Unlock()
 			interval := endpointInterval(dev.GetDescriptor(), ep)
+			replyMu, ok := inReplyMu[ep]
+			if !ok {
+				replyMu = &sync.Mutex{}
+				inReplyMu[ep] = replyMu
+			}
 
 			go func(seq, ep, dir uint32) {
 				defer urbCancel()
+				replyMu.Lock()
+				if urbCtx.Err() != nil {
+					replyMu.Unlock()
+					return
+				}
 				var respData []byte
 				for {
 					attemptCtx, attemptCancel := urbCtx, context.CancelFunc(func() {})
@@ -857,6 +869,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 					attemptCancel()
 
 					if urbCtx.Err() != nil {
+						replyMu.Unlock()
 						return
 					}
 					if respData != nil {
@@ -876,6 +889,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 						continue
 					}
 					// Device answered "no data" without blocking.
+					replyMu.Unlock()
 					<-urbCtx.Done()
 					return
 				}
@@ -885,6 +899,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 				pendingMu.Unlock()
 
 				err := writeRet(seq, uint32(len(respData)), 0, respData, nil, true)
+				replyMu.Unlock()
 				if err != nil {
 					if isClientDisconnect(err) {
 						s.logger.Debug("URB completion after disconnect", "seq", seq, "error", err)
