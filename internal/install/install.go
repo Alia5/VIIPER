@@ -253,6 +253,12 @@ func copyFile(source, path string) error {
 	if err != nil {
 		return err
 	}
+	old := path + ".old"
+	_ = os.Remove(old)
+	err = os.Rename(path, old)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 
 	return writeFile(path, content)
 }

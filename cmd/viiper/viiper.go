@@ -61,6 +61,7 @@ func main() {
 	ctx.BindTo(rawLogger, (*log.RawLogger)(nil))
 	exe, err := os.Executable()
 	ctx.FatalIfErrorf(err)
+	_ = os.Remove(exe + ".old")
 	configDir, err := configpaths.DefaultConfigDir()
 	if err != nil {
 		logger.Warn("no config dir, skipped update versions are not remembered", "error", err)
