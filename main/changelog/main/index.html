@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#new-features" class="md-skip">
+        <a href="#fixes" class="md-skip">
           Skip to content
         </a>
       
@@ -1588,32 +1588,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#new-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ✨ New Features
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#fixes" class="md-nav__link">
     <span class="md-ellipsis">
       
         🐛 Fixes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#miscellaneous" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        🔧 Miscellaneous
       
     </span>
   </a>
@@ -1642,31 +1620,10 @@
 
   <h1>Main</h1>
 
-<p>Changes since v0.9.0:</p>
-<h3 id="new-features">✨ New Features</h3>
-<ul>
-<li>Add <em>full</em> DualSense/Edge variants (with audio) and advanced (audio-based) haptics</li>
-<li><strong>BREAKING</strong> DualSense/Edge: Add adaptive trigger support</li>
-</ul>
+<p>Changes since v0.10.0:</p>
 <h3 id="fixes">🐛 Fixes</h3>
 <ul>
-<li>Respect report order
-    Fixes potentially doubled inputs</li>
-<li>Fix C++-Client DualShock4 touch flag serialization<br />
-    thanks to @Hum-Bao</li>
-<li>Fix <code>--quiet</code> install being absolutely silent</li>
-<li>Add missing DS5/Edge touch timestamp handling</li>
-<li>Fix DS5/Edge Multitouch handling</li>
-<li><strong>BREAKING</strong>: Fix missing DS5/Edge output report flags</li>
-<li>DS5/Edge: Fix USB connection status</li>
-<li>Fix DS5 / DS5Edge descriptors</li>
-<li>Fix tray menu displaying wrong (go generated) version info</li>
-</ul>
-<h3 id="miscellaneous">🔧 Miscellaneous</h3>
-<ul>
-<li>libVIIPER: drop superflous "Device" suffix for create funcs</li>
-<li>Go Client: Update deviceCreate-API to be typesafe</li>
-<li>Improve installer / startup TUIs</li>
+<li>Fix selfupdate</li>
 </ul>
 
 
