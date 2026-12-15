@@ -147,7 +147,7 @@ func TestBusDeviceAdd(t *testing.T) {
 			expectedResponse: `{"busId":80005, "devId": "1", "deviceSpecific": {"subType":1}, "vid":"0x045e", "pid":"0x028e", "type":"xbox360"}`,
 		},
 		{
-			name: "autoattach fails returns error",
+			name: "autoattach failure still returns device",
 			setup: func(t *testing.T, s *usb.Server, as *api.Server) {
 				as.Config().AutoAttachLocalClient = true
 				b, err := virtualbus.NewWithBusID(80250)
@@ -158,16 +158,16 @@ func TestBusDeviceAdd(t *testing.T) {
 					t.Fatalf("add bus failed: %v", err)
 				}
 			},
-			pathParams: map[string]string{"id": "80250"},
-			payload:    `{"type": "xbox360"}`,
+			pathParams:       map[string]string{"id": "80250"},
+			payload:          `{"type": "xbox360"}`,
+			expectedResponse: `{"busId":80250, "devId": "1", "deviceSpecific": {"subType": 1}, "vid":"0x045e", "pid":"0x028e", "type":"xbox360"}`,
 			extraChecks: func(t *testing.T, response string, srv *usb.Server, apiSrv *api.Server) {
-				var errResp map[string]interface{}
-				err := json.Unmarshal([]byte(response), &errResp)
+				var dev viiperclient.Device
+				err := json.Unmarshal([]byte(response), &dev)
 				require.NoError(t, err)
-				require.Equal(t, float64(409), errResp["status"])
-				require.Equal(t, "Conflict", errResp["title"])
-				detail := errResp["detail"].(string)
-				require.Contains(t, detail, "Failed to auto-attach device:")
+				assert.Equal(t, uint32(80250), dev.BusID)
+				assert.Equal(t, "1", dev.DevID)
+				assert.Equal(t, "xbox360", dev.Type)
 			},
 		},
 	}

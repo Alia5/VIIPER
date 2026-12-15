@@ -112,9 +112,6 @@ func BusDeviceAdd(s *usbs.Server, apiSrv *api.Server) api.HandlerFunc {
 			)
 			if err != nil {
 				logger.Error("failed to auto-attach localhost client", "error", err)
-				return viiperclient.ErrConflict(fmt.Sprintf(
-					"Failed to auto-attach device: %v", err,
-				))
 			}
 		}
 

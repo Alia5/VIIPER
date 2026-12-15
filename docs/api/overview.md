@@ -316,7 +316,7 @@ Error codes are basically HTTP carbon copies:
 |--------|-------|-------|---------|
 | 400 | Bad Request | Invalid request format, missing payload, or invalid JSON | Missing device type in `bus/{id}/add`, invalid busId format |
 | 404 | Not Found | Resource does not exist | Bus ID not found, device ID not found |
-| 409 | Conflict | Resource already exists or cannot be modified | Bus ID already exists, auto-attach failure |
+| 409 | Conflict | Resource already exists or cannot be modified | Bus ID already exists |
 | 500 | Internal Server Error | (Unhandled) Server-side error during operation | Failed to marshal response, device add failure, unknown error |
 
 ## Example sessions
