@@ -13,6 +13,7 @@ import (
 
 	"github.com/Alia5/VIIPER/device"
 	"github.com/Alia5/VIIPER/device/dualsense"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usb/hid"
 	"github.com/Alia5/VIIPER/usbip"
@@ -253,6 +254,11 @@ func (d *Device) DeviceTypeName() string {
 
 func (d *Device) GetDescriptor() *usb.Descriptor {
 	return &d.descriptor
+}
+
+func (d *Device) UpdateInputState(state *dualsense.InputState) {
+	d.DualSense.UpdateInputState(state)
+	usbserver.NotifyReport(d, dualsense.EndpointIn)
 }
 
 func (d *Device) SetOutputCallback(f func(OutputState)) {

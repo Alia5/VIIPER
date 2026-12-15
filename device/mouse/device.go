@@ -3,10 +3,11 @@ package mouse
 
 import (
 	"context"
-	"errors"
+	"sync"
 	"sync/atomic"
 
 	"github.com/Alia5/VIIPER/device"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usb/hid"
 	"github.com/Alia5/VIIPER/usbip"
@@ -18,8 +19,8 @@ type Mouse struct {
 	ctx context.Context
 
 	tick       uint64
-	inputCh    chan InputState
-	buttons    atomic.Uint32
+	mtx        sync.Mutex
+	inputState InputState
 	descriptor usb.Descriptor
 }
 
@@ -37,18 +38,19 @@ func New(ctx context.Context, o *device.CreateOptions) (*Mouse, error) {
 			d.descriptor.Device.IDProduct = *o.IDProduct
 		}
 	}
-	d.inputCh = make(chan InputState, 1)
-	d.inputCh <- *NewInputState()
+	d.inputState = *NewInputState()
 	return d, nil
 }
 
 func (m *Mouse) UpdateInputState(state InputState) {
-	m.buttons.Store(uint32(state.Buttons))
-	select {
-	case <-m.inputCh:
-	default:
-	}
-	m.inputCh <- state
+	m.mtx.Lock()
+	m.inputState.Buttons = state.Buttons
+	m.inputState.DX += state.DX
+	m.inputState.DY += state.DY
+	m.inputState.Wheel += state.Wheel
+	m.inputState.Pan += state.Pan
+	m.mtx.Unlock()
+	usbserver.NotifyReport(m, 0x81)
 }
 
 func (m *Mouse) HandleTransfer(ctx context.Context, ep uint32, dir uint32, out []byte) []byte {
@@ -56,23 +58,13 @@ func (m *Mouse) HandleTransfer(ctx context.Context, ep uint32, dir uint32, out [
 		switch ep {
 		case 1: // 0x81 - main input reports
 			atomic.AddUint64(&m.tick, 1)
-			select {
-			case <-ctx.Done():
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					st := InputState{Buttons: uint8(m.buttons.Load())}
-					return st.BuildReport()
-				}
-				return nil
-			case st := <-m.inputCh:
-				if st.DX != 0 || st.DY != 0 || st.Wheel != 0 || st.Pan != 0 {
-					zeroed := InputState{Buttons: st.Buttons}
-					select {
-					case m.inputCh <- zeroed:
-					default:
-					}
-				}
-				return st.BuildReport()
+			m.mtx.Lock()
+			st := m.inputState
+			m.inputState = InputState{
+				Buttons: st.Buttons,
 			}
+			m.mtx.Unlock()
+			return st.BuildReport()
 		default:
 			return nil
 		}

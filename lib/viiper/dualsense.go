@@ -206,6 +206,7 @@ import (
 	"github.com/Alia5/VIIPER/device"
 	"github.com/Alia5/VIIPER/device/dualsense"
 	"github.com/Alia5/VIIPER/internal/server/api"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 )
 
 type (
@@ -389,6 +390,9 @@ func SetDualSenseDeviceState(handle C.DSDeviceHandle, state C.DSDeviceState) boo
 		AccelZ:       int16(state.AccelZ),
 	}
 	dsDevice.UpdateInputState(s)
+	if dhw.busDevice != nil {
+		usbserver.NotifyReport(dhw.busDevice, dualsense.EndpointIn)
+	}
 	return true
 }
 

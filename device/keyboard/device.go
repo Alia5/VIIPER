@@ -3,11 +3,11 @@ package keyboard
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"sync/atomic"
 
 	"github.com/Alia5/VIIPER/device"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usb/hid"
 	"github.com/Alia5/VIIPER/usbip"
@@ -18,7 +18,6 @@ type Keyboard struct {
 	ctx context.Context
 
 	tick        uint64
-	inputCh     chan InputState
 	stateMu     sync.Mutex
 	inputState  InputState
 	ledState    uint8
@@ -40,8 +39,7 @@ func New(ctx context.Context, o *device.CreateOptions) (*Keyboard, error) {
 			d.descriptor.Device.IDProduct = *o.IDProduct
 		}
 	}
-	d.inputCh = make(chan InputState, 1)
-	d.inputCh <- *NewInputState()
+	d.inputState = *NewInputState()
 	return d, nil
 }
 
@@ -68,11 +66,7 @@ func (k *Keyboard) UpdateInputState(state InputState) {
 	k.stateMu.Lock()
 	k.inputState = state
 	k.stateMu.Unlock()
-	select {
-	case <-k.inputCh:
-	default:
-	}
-	k.inputCh <- state
+	usbserver.NotifyReport(k, 0x81)
 }
 
 // HandleTransfer implements interrupt IN/OUT for Keyboard.
@@ -81,18 +75,10 @@ func (k *Keyboard) HandleTransfer(ctx context.Context, ep uint32, dir uint32, ou
 		switch ep {
 		case 1: // 0x81 - keyboard input reports
 			atomic.AddUint64(&k.tick, 1)
-			select {
-			case <-ctx.Done():
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					k.stateMu.Lock()
-					st := k.inputState
-					k.stateMu.Unlock()
-					return st.BuildReport()
-				}
-				return nil
-			case st := <-k.inputCh:
-				return st.BuildReport()
-			}
+			k.stateMu.Lock()
+			st := k.inputState
+			k.stateMu.Unlock()
+			return st.BuildReport()
 		default:
 			return nil
 		}

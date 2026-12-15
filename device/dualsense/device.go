@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Alia5/VIIPER/device"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usb/hid"
 	"github.com/Alia5/VIIPER/usbip"
@@ -23,7 +23,6 @@ import (
 type DualSense struct {
 	ctx context.Context
 
-	inputCh    chan *InputState
 	inputState *InputState
 	metaState  *MetaState
 
@@ -161,8 +160,6 @@ func new(ctx context.Context, o *device.CreateOptions, edge bool) (*DualSense, e
 		"interfaces", len(d.descriptor.Interfaces))
 
 	d.inputState = NewInputState()
-	d.inputCh = make(chan *InputState, 1)
-	d.inputCh <- d.inputState
 	d.timestampBase = time.Now()
 
 	return d, nil
@@ -189,11 +186,7 @@ func (d *DualSense) UpdateInputState(state *InputState) {
 	d.mtx.Lock()
 	d.inputState = state
 	d.mtx.Unlock()
-	select {
-	case <-d.inputCh:
-	default:
-	}
-	d.inputCh <- state
+	usbserver.NotifyReport(d, EndpointIn)
 }
 
 func (d *DualSense) GetDescriptor() *usb.Descriptor {
@@ -220,22 +213,11 @@ func (d *DualSense) HandleTransfer(ctx context.Context, ep uint32, dir uint32, o
 	if dir == usbip.DirIn {
 		switch ep {
 		case 4:
-			select {
-			case <-ctx.Done():
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					d.mtx.Lock()
-					is := d.inputState
-					ms := *d.metaState
-					d.mtx.Unlock()
-					return d.buildUSBInputReport(is, &ms)
-				}
-				return nil
-			case is := <-d.inputCh:
-				d.mtx.Lock()
-				ms := *d.metaState
-				d.mtx.Unlock()
-				return d.buildUSBInputReport(is, &ms)
-			}
+			d.mtx.Lock()
+			is := d.inputState
+			ms := *d.metaState
+			d.mtx.Unlock()
+			return d.buildUSBInputReport(is, &ms)
 		default:
 			return nil
 		}

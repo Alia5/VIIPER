@@ -4,12 +4,12 @@ package ns2pro
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/Alia5/VIIPER/device"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usbip"
 )
@@ -17,8 +17,6 @@ import (
 type NS2Pro struct {
 	ctx context.Context
 
-	inputCh        chan struct{}
-	bulkCh         chan struct{}
 	stateMu        sync.Mutex
 	inputState     *InputState
 	metaState      *MetaState
@@ -63,12 +61,8 @@ func New(ctx context.Context, o *device.CreateOptions) (*NS2Pro, error) {
 		}
 	}
 
-	inputCh := make(chan struct{}, 1)
-	inputCh <- struct{}{}
 	d := &NS2Pro{
 		ctx:            ctx,
-		inputCh:        inputCh,
-		bulkCh:         make(chan struct{}, 1),
 		inputState:     defaultInputState(),
 		metaState:      metaState,
 		descriptor:     MakeDescriptor(),
@@ -113,10 +107,7 @@ func (d *NS2Pro) UpdateInputState(state InputState) {
 	d.stateMu.Lock()
 	d.inputState = &state
 	d.stateMu.Unlock()
-	select {
-	case d.inputCh <- struct{}{}:
-	default:
-	}
+	usbserver.NotifyReport(d, EndpointHIDIn)
 }
 
 func (d *NS2Pro) SetMetaState(meta MetaState) {
@@ -135,30 +126,11 @@ func (d *NS2Pro) SetMetaState(meta MetaState) {
 func (d *NS2Pro) HandleTransfer(ctx context.Context, ep uint32, dir uint32, out []byte) []byte {
 	switch {
 	case dir == usbip.DirIn && ep == 1:
-		for {
-			select {
-			case <-ctx.Done():
-				if errors.Is(ctx.Err(), context.DeadlineExceeded) && d.reportsEnabled() {
-					return d.nextInputReport()
-				}
-				return nil
-			case <-d.inputCh:
-				if d.reportsEnabled() {
-					return d.nextInputReport()
-				}
-			}
+		if d.reportsEnabled() {
+			return d.nextInputReport()
 		}
 	case dir == usbip.DirIn && ep == 2:
-		for {
-			if resp := d.popBulkIn(); resp != nil {
-				return resp
-			}
-			select {
-			case <-ctx.Done():
-				return nil
-			case <-d.bulkCh:
-			}
-		}
+		return d.popBulkIn()
 	case dir == usbip.DirOut && ep == 1:
 		d.handleOutputReport(out)
 	case dir == usbip.DirOut && ep == 2:
@@ -307,10 +279,6 @@ func (d *NS2Pro) enqueueResponse(resp []byte) {
 	d.protoMu.Lock()
 	d.bulkInQueue = append(d.bulkInQueue, append([]byte(nil), resp...))
 	d.protoMu.Unlock()
-	select {
-	case d.bulkCh <- struct{}{}:
-	default:
-	}
 }
 
 func (d *NS2Pro) popBulkIn() []byte {

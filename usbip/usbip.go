@@ -228,6 +228,8 @@ func (c *CmdSubmit) Write(w io.Writer) error {
 	return err
 }
 
+const retSubmitSize = 0x30
+
 // RetSubmit header (before payload) length is 0x30.
 type RetSubmit struct {
 	Basic           HeaderBasic
@@ -240,37 +242,19 @@ type RetSubmit struct {
 }
 
 func (r *RetSubmit) Write(w io.Writer) error {
-	if err := binary.Write(w, binary.BigEndian, r.Basic.Command); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.Basic.Seqnum); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.Basic.Devid); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.Basic.Dir); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.Basic.Ep); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.Status); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.ActualLength); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.StartFrame); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.NumberOfPackets); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.BigEndian, r.ErrorCount); err != nil {
-		return err
-	}
-	_, err := w.Write(r.Padding[:])
+	header := make([]byte, 0, retSubmitSize)
+	header = binary.BigEndian.AppendUint32(header, r.Basic.Command)
+	header = binary.BigEndian.AppendUint32(header, r.Basic.Seqnum)
+	header = binary.BigEndian.AppendUint32(header, r.Basic.Devid)
+	header = binary.BigEndian.AppendUint32(header, r.Basic.Dir)
+	header = binary.BigEndian.AppendUint32(header, r.Basic.Ep)
+	header = binary.BigEndian.AppendUint32(header, uint32(r.Status))
+	header = binary.BigEndian.AppendUint32(header, r.ActualLength)
+	header = binary.BigEndian.AppendUint32(header, r.StartFrame)
+	header = binary.BigEndian.AppendUint32(header, r.NumberOfPackets)
+	header = binary.BigEndian.AppendUint32(header, r.ErrorCount)
+	header = append(header, r.Padding[:]...)
+	_, err := w.Write(header)
 	return err
 }
 

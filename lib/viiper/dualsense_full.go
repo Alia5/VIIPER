@@ -200,6 +200,7 @@ func createDualSenseFullDevice(
 
 	handleWrapper := &deviceHandleWrapper{
 		device:     d.DualSense,
+		busDevice:  d,
 		exportMeta: exportMeta,
 		usbServer:  shw,
 	}

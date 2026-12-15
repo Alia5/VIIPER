@@ -223,6 +223,20 @@ func New(config ServerConfig, logger *slog.Logger, rawLogger log.RawLogger) *Ser
 	}
 }
 
+var (
+	streamsMtx sync.Mutex
+	replyFuncs = map[usb.Device]func(ep uint32){}
+)
+
+func NotifyReport(dev usb.Device, endpointAddress uint8) {
+	streamsMtx.Lock()
+	reply := replyFuncs[dev]
+	streamsMtx.Unlock()
+	if reply != nil {
+		reply(uint32(endpointAddress &^ usbEndpointDirIn))
+	}
+}
+
 // AddBus registers a bus with the server. If the bus number is already present,
 // an error is returned.
 func (s *Server) AddBus(bus *virtualbus.VirtualBus) error {
@@ -355,6 +369,10 @@ func (s *Server) ListenAndServe() error {
 	if err != nil {
 		return err
 	}
+	return s.Serve(ln)
+}
+
+func (s *Server) Serve(ln net.Listener) error {
 	s.ln = ln
 	s.config.Addr = ln.Addr().String()
 	s.readyOnce.Do(func() { close(s.ready) })
@@ -632,19 +650,10 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		if err := ret.Write(&retOut); err != nil {
 			return fmt.Errorf("build RET_SUBMIT header: %w", err)
 		}
+		retOut.Write(respData)
+		retOut.Write(isoDesc)
 		if _, err := writer.Write(retOut.Bytes()); err != nil {
 			return fmt.Errorf("write RET_SUBMIT: %w", err)
-		}
-		if len(respData) > 0 {
-			if _, err := writer.Write(respData); err != nil {
-				return fmt.Errorf("write RET_SUBMIT payload: %w", err)
-			}
-		}
-		if len(isoDesc) > 0 {
-			_, err := writer.Write(isoDesc)
-			if err != nil {
-				return fmt.Errorf("write RET_SUBMIT iso descriptors: %w", err)
-			}
 		}
 		if flush && bw != nil {
 			if err := bw.Flush(); err != nil {
@@ -664,10 +673,71 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		pendingMu.Unlock()
 	}()
 
-	var respMu sync.Mutex
-	lastInResp := map[uint32][]byte{}
+	type inEndpoint struct {
+		mtx      sync.Mutex
+		interval time.Duration
+		waiting  []uint32
+		resend   *time.Timer
+	}
+	inEndpoints := map[uint32]*inEndpoint{}
 
-	inReplyMu := map[uint32]*sync.Mutex{}
+	replyOldest := func(ep uint32) {
+		in := inEndpoints[ep]
+		in.mtx.Lock()
+		defer in.mtx.Unlock()
+		if len(in.waiting) == 0 {
+			return
+		}
+		report := dev.HandleTransfer(ctx, ep, usbip.DirIn, nil)
+		if report == nil {
+			return
+		}
+
+		seq := in.waiting[0]
+		in.waiting = in.waiting[1:]
+		if in.resend != nil {
+			in.resend.Reset(in.interval)
+		}
+		err := writeRet(seq, uint32(len(report)), 0, report, nil, true)
+		if err != nil {
+			if isClientDisconnect(err) {
+				s.logger.Debug("URB completion after disconnect", "seq", seq, "error", err)
+			} else {
+				s.logger.Error("write async RET_SUBMIT", "seq", seq, "error", err)
+			}
+		}
+	}
+
+	for _, iface := range dev.GetDescriptor().Interfaces {
+		for _, endpoint := range iface.Endpoints {
+			ep := uint32(endpoint.BEndpointAddress &^ usbEndpointDirIn)
+			isIn := endpoint.BEndpointAddress&usbEndpointDirIn != 0
+			isIso := endpoint.BMAttributes&usbEndpointTypeMask == usbEndpointTypeIsochronous
+			waitsForData := isIn && !isIso
+			if !waitsForData {
+				continue
+			}
+			in := &inEndpoint{
+				interval: endpointInterval(dev.GetDescriptor(), ep),
+			}
+			if in.interval > 0 {
+				in.resend = time.AfterFunc(in.interval, func() {
+					replyOldest(ep)
+				})
+				defer in.resend.Stop()
+			}
+			inEndpoints[ep] = in
+		}
+	}
+
+	streamsMtx.Lock()
+	replyFuncs[dev] = replyOldest
+	streamsMtx.Unlock()
+	defer func() {
+		streamsMtx.Lock()
+		delete(replyFuncs, dev)
+		streamsMtx.Unlock()
+	}()
 
 	var outPayloadScratch []byte
 	isoDue := map[uint32]time.Time{}
@@ -726,13 +796,22 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 			cancel, found := pending[unlinkSeq]
 			if found {
 				delete(pending, unlinkSeq)
+				cancel()
 			}
 			pendingMu.Unlock()
+			for _, in := range inEndpoints {
+				in.mtx.Lock()
+				i := slices.Index(in.waiting, unlinkSeq)
+				if i >= 0 {
+					in.waiting = slices.Delete(in.waiting, i, i+1)
+					found = true
+				}
+				in.mtx.Unlock()
+			}
 			// -ECONNRESET signals the URB was unlinked before completion;
 			// status 0 means it already completed normally.
 			status := int32(0)
 			if found {
-				cancel()
 				status = errConnReset
 			}
 			ret := usbip.RetUnlink{Basic: usbip.HeaderBasic{Command: usbip.RetUnlinkCode, Seqnum: seq, Devid: 0, Dir: 0, Ep: 0}, Status: status}
@@ -774,7 +853,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 				return fmt.Errorf("read iso packet descriptors: %w", err)
 			}
 			if dir == usbip.DirOut {
-				for i := uint32(0); i < numPackets; i++ {
+				for i := range numPackets {
 					packet := isoDesc[i*isoPacketDescSize:]
 					offset := binary.BigEndian.Uint32(packet[isoPacketDescOffsetOffset:isoPacketDescOffsetLength])
 					length := binary.BigEndian.Uint32(packet[isoPacketDescOffsetLength:isoPacketDescOffsetActual])
@@ -810,7 +889,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 				var respData []byte
 				actualLen := xferLen
 				if dir == usbip.DirIn {
-					for i := uint32(0); i < numPackets; i++ {
+					for i := range numPackets {
 						packet := isoDesc[i*isoPacketDescSize:]
 						length := binary.BigEndian.Uint32(packet[isoPacketDescOffsetLength:isoPacketDescOffsetActual])
 						data := dev.HandleTransfer(urbCtx, ep, dir, nil)
@@ -839,75 +918,17 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 			continue
 		}
 
-		if dir == usbip.DirIn && ep != 0 {
-			urbCtx, urbCancel := context.WithCancel(ctx)
-			pendingMu.Lock()
-			pending[seq] = urbCancel
-			pendingMu.Unlock()
-			interval := endpointInterval(dev.GetDescriptor(), ep)
-			replyMu, ok := inReplyMu[ep]
-			if !ok {
-				replyMu = &sync.Mutex{}
-				inReplyMu[ep] = replyMu
+		in := inEndpoints[ep]
+		waitsForData := dir == usbip.DirIn && in != nil
+		if waitsForData {
+			in.mtx.Lock()
+			in.waiting = append(in.waiting, seq)
+			in.mtx.Unlock()
+			if in.resend != nil {
+				in.resend.Reset(in.interval)
+			} else {
+				replyOldest(ep)
 			}
-
-			go func(seq, ep, dir uint32) {
-				defer urbCancel()
-				replyMu.Lock()
-				if urbCtx.Err() != nil {
-					replyMu.Unlock()
-					return
-				}
-				var respData []byte
-				for {
-					attemptCtx, attemptCancel := urbCtx, context.CancelFunc(func() {})
-					if interval > 0 {
-						attemptCtx, attemptCancel = context.WithTimeout(urbCtx, interval)
-					}
-					respData = s.processSubmit(attemptCtx, dev, ep, dir, nil, nil)
-					expired := respData == nil && errors.Is(attemptCtx.Err(), context.DeadlineExceeded)
-					attemptCancel()
-
-					if urbCtx.Err() != nil {
-						replyMu.Unlock()
-						return
-					}
-					if respData != nil {
-						respMu.Lock()
-						lastInResp[ep] = append([]byte(nil), respData...)
-						respMu.Unlock()
-						break
-					}
-					if expired {
-						respMu.Lock()
-						cached, ok := lastInResp[ep]
-						respMu.Unlock()
-						if ok {
-							respData = cached
-							break
-						}
-						continue
-					}
-					// Device answered "no data" without blocking.
-					replyMu.Unlock()
-					<-urbCtx.Done()
-					return
-				}
-
-				pendingMu.Lock()
-				delete(pending, seq)
-				pendingMu.Unlock()
-
-				err := writeRet(seq, uint32(len(respData)), 0, respData, nil, true)
-				replyMu.Unlock()
-				if err != nil {
-					if isClientDisconnect(err) {
-						s.logger.Debug("URB completion after disconnect", "seq", seq, "error", err)
-					} else {
-						s.logger.Error("write async RET_SUBMIT", "seq", seq, "error", err)
-					}
-				}
-			}(seq, ep, dir)
 			continue
 		}
 
@@ -921,6 +942,13 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		err := writeRet(seq, actualLen, 0, respData, nil, ep == 0)
 		if err != nil {
 			return err
+		}
+		if dir == usbip.DirOut {
+			for inEp, in := range inEndpoints {
+				if in.resend == nil {
+					replyOldest(inEp)
+				}
+			}
 		}
 	}
 }

@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"sync/atomic"
 
 	"github.com/Alia5/VIIPER/device"
+	usbserver "github.com/Alia5/VIIPER/internal/server/usb"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usbip"
 )
@@ -16,7 +18,8 @@ type Xbox360 struct {
 	ctx context.Context
 
 	tick       uint64
-	inputCh    chan InputState
+	mtx        sync.Mutex
+	inputState InputState
 	rumbleFunc func(XRumbleState)
 	descriptor usb.Descriptor
 }
@@ -49,8 +52,7 @@ func New(ctx context.Context, o *device.CreateOptions) (*Xbox360, error) {
 			}
 		}
 	}
-	d.inputCh = make(chan InputState, 1)
-	d.inputCh <- *NewInputState()
+	d.inputState = *NewInputState()
 	return d, nil
 }
 
@@ -61,11 +63,10 @@ func (x *Xbox360) SetRumbleCallback(f func(XRumbleState)) {
 
 // UpdateInputState updates the device's current input state (thread-safe).
 func (x *Xbox360) UpdateInputState(state InputState) {
-	select {
-	case <-x.inputCh:
-	default:
-	}
-	x.inputCh <- state
+	x.mtx.Lock()
+	x.inputState = state
+	x.mtx.Unlock()
+	usbserver.NotifyReport(x, 0x81)
 }
 
 // HandleTransfer implements interrupt IN/OUT for Xbox360.
@@ -74,12 +75,10 @@ func (x *Xbox360) HandleTransfer(ctx context.Context, ep uint32, dir uint32, out
 		switch ep {
 		case 1: // 0x81 - main input reports
 			atomic.AddUint64(&x.tick, 1)
-			select {
-			case <-ctx.Done():
-				return nil
-			case st := <-x.inputCh:
-				return st.BuildReport()
-			}
+			x.mtx.Lock()
+			st := x.inputState
+			x.mtx.Unlock()
+			return st.BuildReport()
 		default:
 			return nil
 		}

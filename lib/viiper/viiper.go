@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Alia5/VIIPER/internal/server/usb"
+	pusb "github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usbip"
 )
 
@@ -32,6 +33,7 @@ type usbServerHandleWrapper struct {
 
 type deviceHandleWrapper struct {
 	device     any
+	busDevice  pusb.Device
 	exportMeta *usbip.ExportMeta
 	usbServer  *usbServerHandleWrapper
 }
