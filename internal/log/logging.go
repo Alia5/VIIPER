@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -121,6 +122,7 @@ func (f LevelFilter) WithGroup(name string) slog.Handler {
 type colorHandler struct {
 	w     io.Writer
 	level slog.Leveler
+	attrs []slog.Attr
 }
 
 func (h *colorHandler) Enabled(_ context.Context, level slog.Level) bool {
@@ -156,13 +158,17 @@ func (h *colorHandler) Handle(_ context.Context, r slog.Record) error {
 	buf.WriteString(" ")
 	buf.WriteString(r.Message)
 
-	r.Attrs(func(a slog.Attr) bool {
+	writeAttr := func(a slog.Attr) bool {
 		buf.WriteString(" \033[90m")
 		buf.WriteString(a.Key)
 		buf.WriteString("=\033[0m")
 		buf.WriteString(a.Value.String())
 		return true
-	})
+	}
+	for _, a := range h.attrs {
+		writeAttr(a)
+	}
+	r.Attrs(writeAttr)
 
 	buf.WriteString("\n")
 	_, err := h.w.Write([]byte(buf.String()))
@@ -170,7 +176,11 @@ func (h *colorHandler) Handle(_ context.Context, r slog.Record) error {
 }
 
 func (h *colorHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return h
+	return &colorHandler{
+		w:     h.w,
+		level: h.level,
+		attrs: slices.Concat(h.attrs, attrs),
+	}
 }
 
 func (h *colorHandler) WithGroup(name string) slog.Handler {
