@@ -22,15 +22,16 @@ Fixes #
 - [ ] Documentation update
 
 ## Checklist
-<!-- Put an `x` in all the boxes that apply -->
+<!-- Put an `x` in all the boxes that apply, delete if not applicable (eg, not using LLMs) -->
+- [ ] If using LLMs, ensure [the guidlines readging LLM assisted contributions](https://github.com/Alia5/VIIPER/blob/main/docs/contributing/llms.md) are understood and followed
 - [ ] I have updated the documentation accordingly
 - [ ] I have updated **all** client libraries (if applicable)
 - [ ] I have added tests to cover my changes
 - [ ] All new and existing tests passed
 - [ ] I have made sure my commit messages are changelog compatible  
-    - Commit messages that should appear in a **user-facing** changelog contain a simplified [changelog trailer](https://docs.gitlab.com/user/project/changelogs/)  
+    - Commit messages that should appear in a **user-facing** changelog contain a simplified [changelog trailer](https://docs.gitlab.com/user/project/changelogs/) (trailer = **last line**!)  
        Simplified, as we only use `feat`, `fix` and `misc`  
-        - The commit head and any additional body text or trailer are separated by a blank line
+        - The commit head and any (optional!) additional body text or trailer are separated by a blank line
         - Examples:  
 
           ```text

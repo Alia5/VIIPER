@@ -6,6 +6,10 @@ labels: bug
 assignees: ''
 ---
 
+## Checklist
+<!-- Put an `x` in all the boxes that apply, delete if not applicable (eg, not using LLMs) -->
+- [ ] If using LLMs, ensure [the guidlines readging LLM assisted contributions](https://github.com/Alia5/VIIPER/blob/main/docs/contributing/llms.md) are understood and followed
+
 ## Bug Description
 <!-- A clear and concise description of the bug -->
 

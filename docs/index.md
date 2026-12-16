@@ -114,7 +114,9 @@ VIIPER uses it because it's already built into Linux and available for Windows, 
     - allows one to use VIIPER as a service on the same host as the USBIP-Client and use the feeder on a different, remote machine.
     - allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
     - Allows users to idenpendently update VIIPER to receive updates and bugfixes  without affecting other components or having to recompile applications themselves.  
-       This also takes away maintenance burdens for feeder-application developers (likely you)
+       This also takes away maintenance burdens for feeder-application developers (likely you)  
+- Faster! (not by much)  
+  libVIIPER is built with cgo, and as such, added context switches increase latency by a few microseconds compared to localhost sockets.
 
 ### Can I use VIIPER for gaming?
 
@@ -148,7 +150,6 @@ Useful for reverse engineering USB protocols and understanding how devices commu
 
 ### What about TCP overhead or input latency performance?
 
-End-to-end input latency for virtual devices created with VIIPER is typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 3900X test machine).  
-Methodology: [E2E latency bench](https://github.com/Alia5/VIIPER/tree/main/_testing/e2e).  
-However, to not stress the CPU excessively, reports get batched and sent every millisecond. So the best you will achive is a 1000Hz update rate, which is more than enough and more than what most real hardware devices provide.  
-_Note_: Actual device polling rates may be lower depending on the device type and configuration.
+End-to-end input latency for virtual devices created with VIIPER is well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).  
+On Localhost tcp overhead is minimal to non-existent.  
+See details at: [E2E latency bench](/_testing/e2e/README.md).  

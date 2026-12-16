@@ -152,6 +152,9 @@ Contributions are welcome!
 Please open issues or pull requests on GitHub.  
 See the [issues page](https://github.com/Alia5/VIIPER/issues) for bugs and feature requests.
 
+If you use LLMs then please follow [Contributing with LLMs](./docs/contributing/llms.md),
+otherwise maintainers reserve the right to ignore and close your Issues, PRs, everything you submit without comment.
+
 ---
 
 ## ❓ FAQ
@@ -168,6 +171,8 @@ VIIPER uses it because it's already built into Linux and available for Windows, 
     - allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
     - Allows users to idenpendently update VIIPER to receive updates and bugfixes  without affecting other components or having to recompile applications themselves.  
        This also takes away maintenance burdens for feeder-application developers (likely you)
+- Faster! (not by much)  
+  libVIIPER is built with cgo, and as such, added context switches increase latency by a few microseconds compared to localhost sockets.
 
 ### Can I use VIIPER for gaming?
 
@@ -201,8 +206,9 @@ Useful for reverse engineering USB protocols and understanding how devices commu
 
 ### What about TCP overhead or input latency performance?
 
-End-to-end input latency for virtual devices created with VIIPER could be typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 3900X test machine).  
-Methodology: [E2E latency bench](/_testing/e2e/README.md).  
+End-to-end input latency for virtual devices created with VIIPER could be typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).  
+On Localhost tcp overhead is minimal to non-existent.  
+See details at: [E2E latency bench](/_testing/e2e/README.md).  
 
 ---
 
