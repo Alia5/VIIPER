@@ -2081,9 +2081,11 @@ VIIPER uses it because it's already built into Linux and available for Windows, 
 <li>allows one to use VIIPER as a service on the same host as the USBIP-Client and use the feeder on a different, remote machine.</li>
 <li>allows for software written utilizing VIIPER to <strong>not be</strong> licensed under the terms of the GPLv3</li>
 <li>Allows users to idenpendently update VIIPER to receive updates and bugfixes  without affecting other components or having to recompile applications themselves.<br />
-   This also takes away maintenance burdens for feeder-application developers (likely you)</li>
+   This also takes away maintenance burdens for feeder-application developers (likely you)  </li>
 </ul>
 </li>
+<li>Faster! (not by much)<br />
+  libVIIPER is built with cgo, and as such, added context switches increase latency by a few microseconds compared to localhost sockets.</li>
 </ul>
 <h3 id="can-i-use-viiper-for-gaming">Can I use VIIPER for gaming?</h3>
 <p>Yes! VIIPER can create virtual input devices that appear as real hardware to games and applications.</p>
@@ -2105,10 +2107,9 @@ Adding a new device type never requires touching kernel code.</p>
 VIIPER intercepts and logs all USB traffic passing through, without handling the devices directly.<br />
 Useful for reverse engineering USB protocols and understanding how devices communicate.</p>
 <h3 id="what-about-tcp-overhead-or-input-latency-performance">What about TCP overhead or input latency performance?</h3>
-<p>End-to-end input latency for virtual devices created with VIIPER is typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 3900X test machine).<br />
-Methodology: <a href="https://github.com/Alia5/VIIPER/tree/main/_testing/e2e">E2E latency bench</a>.<br />
-However, to not stress the CPU excessively, reports get batched and sent every millisecond. So the best you will achive is a 1000Hz update rate, which is more than enough and more than what most real hardware devices provide.<br />
-<em>Note</em>: Actual device polling rates may be lower depending on the device type and configuration.</p>
+<p>End-to-end input latency for virtual devices created with VIIPER is well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).<br />
+On Localhost tcp overhead is minimal to non-existent.<br />
+See details at: <a href="/_testing/e2e/README.md">E2E latency bench</a>.  </p>
 
 
 
