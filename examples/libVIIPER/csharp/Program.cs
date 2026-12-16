@@ -128,6 +128,7 @@ struct USBServerConfig
     public ulong connection_timeout_ms;
     public ulong device_handler_connect_timeout_ms;
     public uint  write_batch_flush_interval_ms;
+    public uint  report_buffer;
 }
 
 [StructLayout(LayoutKind.Sequential)]

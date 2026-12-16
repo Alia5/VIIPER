@@ -677,6 +677,7 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		mtx      sync.Mutex
 		interval time.Duration
 		waiting  []uint32
+		reports  [][]byte
 		resend   *time.Timer
 	}
 	inEndpoints := map[uint32]*inEndpoint{}
@@ -688,7 +689,13 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		if len(in.waiting) == 0 {
 			return
 		}
-		report := dev.HandleTransfer(ctx, ep, usbip.DirIn, nil)
+		var report []byte
+		if len(in.reports) > 0 {
+			report = in.reports[0]
+			in.reports = in.reports[1:]
+		} else {
+			report = dev.HandleTransfer(ctx, ep, usbip.DirIn, nil)
+		}
 		if report == nil {
 			return
 		}
@@ -732,6 +739,21 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 
 	streamsMtx.Lock()
 	replyFuncs[dev] = replyOldest
+	if s.config.ReportBuffer > 0 {
+		replyFuncs[dev] = func(ep uint32) {
+			in := inEndpoints[ep]
+			in.mtx.Lock()
+			report := dev.HandleTransfer(ctx, ep, usbip.DirIn, nil)
+			if report != nil {
+				in.reports = append(in.reports, report)
+				if len(in.reports) > s.config.ReportBuffer {
+					in.reports = in.reports[1:]
+				}
+			}
+			in.mtx.Unlock()
+			replyOldest(ep)
+		}
+	}
 	streamsMtx.Unlock()
 	defer func() {
 		streamsMtx.Lock()
@@ -923,12 +945,13 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 		if waitsForData {
 			in.mtx.Lock()
 			in.waiting = append(in.waiting, seq)
-			in.mtx.Unlock()
-			if in.resend != nil {
-				in.resend.Reset(in.interval)
-			} else {
+			if in.resend == nil || len(in.reports) > 0 {
+				in.mtx.Unlock()
 				replyOldest(ep)
+				continue
 			}
+			in.mtx.Unlock()
+			in.resend.Reset(in.interval)
 			continue
 		}
 
