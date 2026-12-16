@@ -125,11 +125,21 @@ func (c *evalCLI) Run() error {
 		if err != nil {
 			return err
 		}
-		if len(feederRows) != len(readerRows) {
-			return fmt.Errorf("count mismatch: feeder=%d reader=%d", len(feederRows)-1, len(readerRows)-1)
+		tagColumn := slices.Index(readerRows[0], "tag")
+		if tagColumn < 0 {
+			return fmt.Errorf("missing column tag in %s", c.Reader)
 		}
-		for i := range feederRows {
-			feederRows[i] = append(feederRows[i], readerRows[i]...)
+		feederSamples := feederRows[1:]
+		merged := [][]string{slices.Concat(feederRows[0], readerRows[0])}
+		for _, readerRow := range readerRows[1:] {
+			seq, err := strconv.Atoi(readerRow[tagColumn])
+			if err != nil {
+				return err
+			}
+			if seq >= len(feederSamples) {
+				return fmt.Errorf("tag %d beyond feeder samples", seq)
+			}
+			merged = append(merged, slices.Concat(feederSamples[seq], readerRow))
 		}
 
 		err = os.MkdirAll(filepath.Dir(c.CSV), 0o755)
@@ -140,7 +150,7 @@ func (c *evalCLI) Run() error {
 		if err != nil {
 			return err
 		}
-		err = csv.NewWriter(mergedFile).WriteAll(feederRows)
+		err = csv.NewWriter(mergedFile).WriteAll(merged)
 		if err != nil {
 			return err
 		}
@@ -185,6 +195,8 @@ func (c *evalCLI) Run() error {
 		name: "remaining",
 	})
 
+	var nextSeq int64
+	var drops []int64
 	for i := 1; i < len(rows); i++ {
 		row := make([]int64, len(rows[i]))
 		for column, field := range rows[i] {
@@ -198,6 +210,8 @@ func (c *evalCLI) Run() error {
 		if uint8(row[columns["seq"]]) != uint8(row[columns["tag"]]) {
 			return fmt.Errorf("tag mismatch at sample %d", i)
 		}
+		drops = append(drops, row[columns["seq"]]-nextSeq)
+		nextSeq = row[columns["seq"]] + 1
 		t0 := row[columns["t0_ns"]]
 		t1 := row[columns["t1_ns"]]
 		if t1 <= t0 {
@@ -217,6 +231,10 @@ func (c *evalCLI) Run() error {
 		}
 		series[len(series)-1].latencies = append(series[len(series)-1].latencies, t1-partStart)
 	}
+	dropped := nextSeq - int64(len(drops))
+	dropSummary := fmt.Sprintf("dropped %d out of %d; %.1f%%; max-consecutive: %d",
+		dropped, nextSeq, float64(dropped)*100/float64(nextSeq), slices.Max(drops))
+	slog.Info(dropSummary)
 
 	for i := range series {
 		latencies := series[i].latencies
@@ -241,15 +259,36 @@ func (c *evalCLI) Run() error {
 		return nil
 	}
 
-	plots := make([][]*plot.Plot, (len(series)+plotColumns-1)/plotColumns)
-	for row := range plots {
-		plots[row] = make([]*plot.Plot, plotColumns)
-	}
+	histograms := make([]*plot.Plot, 0, len(series)+1)
 	for i := range series {
 		histogram, err := plotLatencies(series[i])
 		if err != nil {
 			return err
 		}
+		histograms = append(histograms, histogram)
+	}
+
+	dropValues := make(plotter.Values, len(drops))
+	for i, drop := range drops {
+		dropValues[i] = float64(drop)
+	}
+	dropBars, err := plotter.NewHist(dropValues, int(slices.Max(drops)-slices.Min(drops))+1)
+	if err != nil {
+		return err
+	}
+
+	dropHistogram := plot.New()
+	dropHistogram.Title.Text = dropSummary
+	dropHistogram.X.Label.Text = "consecutive"
+	dropHistogram.Y.Label.Text = "reports"
+	dropHistogram.Add(dropBars)
+	histograms = append(histograms, dropHistogram)
+
+	plots := make([][]*plot.Plot, (len(histograms)+plotColumns-1)/plotColumns)
+	for row := range plots {
+		plots[row] = make([]*plot.Plot, plotColumns)
+	}
+	for i, histogram := range histograms {
 		plots[i/plotColumns][i%plotColumns] = histogram
 	}
 
@@ -263,7 +302,7 @@ func (c *evalCLI) Run() error {
 		PadX: 5 * vg.Millimeter,
 		PadY: 5 * vg.Millimeter,
 	}, draw.New(canvas))
-	for i := range series {
+	for i := range histograms {
 		plots[i/plotColumns][i%plotColumns].Draw(tileCanvases[i/plotColumns][i%plotColumns])
 	}
 
