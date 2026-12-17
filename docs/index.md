@@ -43,7 +43,8 @@ VIIPER comes in two distinct flavors:
   See Examples for C and C# [here](./examples/libVIIPER)  
   or the [libVIIPER documentation](libviiper/overview.md) for details and examples.  
 
-For why you should pick one over the other see the [FAQ](#why-choose-the-the-standalone-executable-and-interfacing-via-tcp-over-and-the-shared-object-libviiper-library)
+For why you should pick one over the other see the [FAQ](#why-choose-the-standalone-executable-interfacing-via-tcp-over-the-shared-object-libviiper-library)  
+In most cases choosing the standlone server is preferrable.  
 
 Beyond device emulation, VIIPER can proxy real USB devices for traffic inspection and reverse engineering.
 
