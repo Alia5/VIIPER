@@ -38,3 +38,22 @@ if(WIN32)
     add_dependencies(feeder_libviiper libVIIPER_implib)
     add_custom_command(TARGET feeder_libviiper POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${LIBVIIPER_DIR}/libVIIPER.dll $<TARGET_FILE_DIR:feeder_libviiper>)
 endif()
+
+if(WIN32)
+    set(HIDMAESTRO_SHIM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/hidmaestro/bin/Release/net10.0-windows10.0.26100.0/win-x64/native)
+    set(HIDMAESTRO_SHIM_DLL ${HIDMAESTRO_SHIM_DIR}/HIDMaestroShim.dll)
+    add_library(HIDMaestroShim SHARED IMPORTED)
+    set_target_properties(HIDMaestroShim PROPERTIES IMPORTED_LOCATION ${HIDMAESTRO_SHIM_DLL} IMPORTED_IMPLIB ${HIDMAESTRO_SHIM_DIR}/HIDMaestroShim.lib)
+
+    add_executable(feeder_hidmaestro EXCLUDE_FROM_ALL feeder_hidmaestro.cpp)
+    target_link_libraries(feeder_hidmaestro PRIVATE CLI11::CLI11 HIDMaestroShim)
+    add_custom_command(TARGET feeder_hidmaestro POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${HIDMAESTRO_SHIM_DLL} $<TARGET_FILE_DIR:feeder_hidmaestro>)
+endif()
+
+if(WIN32)
+    FetchContent_Declare(vigemclient GIT_REPOSITORY https://github.com/nefarius/ViGEmClient.git GIT_TAG master GIT_SHALLOW TRUE EXCLUDE_FROM_ALL)
+    FetchContent_MakeAvailable(vigemclient)
+
+    add_executable(feeder_vigem EXCLUDE_FROM_ALL feeder_vigem.cpp)
+    target_link_libraries(feeder_vigem PRIVATE CLI11::CLI11 ViGEmClient setupapi)
+endif()

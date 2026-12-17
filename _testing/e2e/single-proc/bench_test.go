@@ -3,7 +3,6 @@ package singleproc_test
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -33,8 +32,6 @@ var (
 	gap          = flag.Duration("gap", time.Millisecond, "Time between two samples; 0 sends each sample right after the previous report arrived.")
 	reportBuffer = flag.Int("report-buffer", 128, "Input reports the USB server buffers per endpoint until the host polls.")
 )
-
-var errHIDNotFound = errors.New("HID device not found")
 
 func BenchmarkDualSenseE2E(b *testing.B) {
 	if *gap > 0 {
@@ -198,7 +195,7 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 	stamps.mtx.Unlock()
 
 	var csv strings.Builder
-	csv.WriteString("seq,t0_ns,t0_end_ns,usbip_write_ns,server_out_ns,tag,t1_ns\n")
+	csv.WriteString("seq,t0_ns,t0_end_ns,usbip_write_start_ns,usbip_write_end_ns,tag,t1_ns\n")
 	var e2eTotal, submitTotal, serverTotal, usbipWriteTotal, remainingTotal int64
 	for _, read := range reads {
 		send := sends[read.tag]
@@ -206,12 +203,13 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 		fmt.Fprintf(&csv, "%d,%d,%d,%d,%d,%d,%d\n", read.tag, send.start, send.end, written.start, written.end, read.tag, read.t1)
 
 		submitEnd := min(send.end, read.t1)
-		serverEnd := min(max(written.end, submitEnd), read.t1)
+		serverEnd := min(max(written.start, submitEnd), read.t1)
+		usbipWriteEnd := min(max(written.end, serverEnd), read.t1)
 		e2eTotal += read.t1 - send.start
 		submitTotal += submitEnd - send.start
 		serverTotal += serverEnd - submitEnd
-		usbipWriteTotal += written.end - written.start
-		remainingTotal += read.t1 - serverEnd
+		usbipWriteTotal += usbipWriteEnd - serverEnd
+		remainingTotal += read.t1 - usbipWriteEnd
 	}
 
 	delivered := float64(len(reads))
@@ -303,20 +301,20 @@ func (l *usbipListener) Accept() (net.Conn, error) {
 		return nil, err
 	}
 	return &usbipConn{
-		Conn:   conn,
-		stamps: l.stamps,
+		TCPConn: conn.(*net.TCPConn),
+		stamps:  l.stamps,
 	}, nil
 }
 
 type usbipConn struct {
-	net.Conn
+	*net.TCPConn
 	stamps   *usbipStamps
 	previous [dualsense.InputReportSize]byte
 }
 
 func (c *usbipConn) Write(p []byte) (int, error) {
 	writeStart := nanoclock.Now()
-	n, err := c.Conn.Write(p)
+	n, err := c.TCPConn.Write(p)
 	writeTime := nanoclock.Now()
 
 	if len(p) != retSubmitHeaderSize+dualsense.InputReportSize || p[retSubmitHeaderSize] != dualsense.ReportIDInput {
@@ -342,7 +340,7 @@ func (c *usbipConn) Write(p []byte) (int, error) {
 }
 
 func (c *usbipConn) Close() error {
-	err := c.Conn.Close()
+	err := c.TCPConn.Close()
 	select {
 	case c.stamps.closed <- struct{}{}:
 	default:

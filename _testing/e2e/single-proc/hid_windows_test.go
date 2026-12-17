@@ -1,6 +1,7 @@
 package singleproc_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -34,5 +35,5 @@ func openHID(vendorID, productID uint16) (*os.File, error) {
 		}
 		return os.NewFile(uintptr(handle), path), nil
 	}
-	return nil, errHIDNotFound
+	return nil, errors.New("HID device not found")
 }

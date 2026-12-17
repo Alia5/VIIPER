@@ -8,42 +8,61 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
+enum class Device
+{
+    DualSense,
+    DualShock4,
+};
+
+struct ReportLayout
+{
+    unsigned short product_id;
+    std::size_t buttons_offset;
+    std::size_t buttons_size;
+};
+
 constexpr unsigned short SONY_VENDOR_ID = 0x054C;
-constexpr unsigned short DUALSENSE_PRODUCT_ID = 0x0CE6;
+constexpr ReportLayout DUALSENSE_LAYOUT = {.product_id = 0x0CE6, .buttons_offset = 8, .buttons_size = 3};
+constexpr ReportLayout DUALSHOCK4_LAYOUT = {.product_id = 0x05C4, .buttons_offset = 5, .buttons_size = 2};
 constexpr std::size_t REPORT_SIZE = 64;
 constexpr std::size_t TAG_OFFSET = 1;
 constexpr std::size_t TAG_SIZE = sizeof(std::uint32_t);
-constexpr std::size_t BUTTONS_OFFSET = 8;
-constexpr std::size_t BUTTONS_SIZE = 3;
 constexpr std::uint32_t STICK_CENTERS = 0x80808080;
 
 int main(int argc, char **argv)
 {
-    CLI::App app("Reads DualSense reports and writes tag,t1_ns to a CSV file.");
+    CLI::App app("Reads DualSense or DualShock 4 reports and writes tag,t1_ns to a CSV file.");
     std::string out_path;
     std::size_t sample_count = 10000;
     std::size_t report_count = 100;
+    Device device = Device::DualSense;
+    bool spin = false;
     app.add_option("out", out_path)->required();
     app.add_option("--samples", sample_count);
     app.add_option("--report-count", report_count);
+    app.add_option("--device", device)->transform(CLI::CheckedTransformer(std::map<std::string, Device>{{"dualsense", Device::DualSense}, {"dualshock4", Device::DualShock4}}));
+    app.add_flag("--spin", spin);
     CLI11_PARSE(app, argc, argv);
 
-    hid_device *dualsense = hid_open(SONY_VENDOR_ID, DUALSENSE_PRODUCT_ID, nullptr);
-    if (dualsense == nullptr)
+    const ReportLayout layout = device == Device::DualShock4 ? DUALSHOCK4_LAYOUT : DUALSENSE_LAYOUT;
+    hid_device *controller = hid_open(SONY_VENDOR_ID, layout.product_id, nullptr);
+    if (controller == nullptr)
     {
-        std::printf("reader: DualSense %04X:%04X not found\n", SONY_VENDOR_ID, DUALSENSE_PRODUCT_ID);
+        std::printf("reader: controller %04X:%04X not found\n", SONY_VENDOR_ID, layout.product_id);
         return 1;
     }
     std::array<unsigned char, REPORT_SIZE> base_state;
-    if (hid_read(dualsense, base_state.data(), REPORT_SIZE) < 0)
+    if (hid_read(controller, base_state.data(), REPORT_SIZE) < 0)
     {
         std::puts("reader: base state read failed");
         return 1;
     }
-    std::puts("reader: DualSense open, base state read, waiting for samples");
+    hid_set_nonblocking(controller, spin);
+    std::puts("reader: controller open, base state read, waiting for samples");
 
     std::vector<std::array<unsigned char, REPORT_SIZE>> reports(sample_count);
     std::vector<std::chrono::system_clock::time_point> read_times(sample_count);
@@ -53,7 +72,11 @@ int main(int argc, char **argv)
     while (received < sample_count && std::memcmp(previous + TAG_OFFSET, last_tag.data(), TAG_SIZE) != 0)
     {
         unsigned char *report = reports[received].data();
-        const int read_result = hid_read(dualsense, report, REPORT_SIZE);
+        int read_result;
+        do
+        {
+            read_result = hid_read(controller, report, REPORT_SIZE);
+        } while (read_result == 0);
         read_times[received] = std::chrono::system_clock::now();
         if (read_result < 0)
         {
@@ -61,7 +84,7 @@ int main(int argc, char **argv)
             return 1;
         }
         const bool unchanged = std::memcmp(report + TAG_OFFSET, previous + TAG_OFFSET, TAG_SIZE) == 0 &&
-                               std::memcmp(report + BUTTONS_OFFSET, previous + BUTTONS_OFFSET, BUTTONS_SIZE) == 0;
+                               std::memcmp(report + layout.buttons_offset, previous + layout.buttons_offset, layout.buttons_size) == 0;
         if (unchanged)
         {
             continue;

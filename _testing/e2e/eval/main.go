@@ -24,9 +24,8 @@ import (
 const plotColumns = 2
 
 type latencyPart struct {
-	name  string
-	start string
-	end   string
+	name string
+	end  string
 }
 
 var parts = []latencyPart{
@@ -36,12 +35,11 @@ var parts = []latencyPart{
 	},
 	{
 		name: "server",
-		end:  "server_out_ns",
+		end:  "usbip_write_start_ns",
 	},
 	{
-		name:  "usbip write",
-		start: "usbip_write_ns",
-		end:   "server_out_ns",
+		name: "usbip write",
+		end:  "usbip_write_end_ns",
 	},
 }
 
@@ -181,9 +179,6 @@ func (c *evalCLI) Run() error {
 	var presentParts []latencyPart
 	for _, part := range parts {
 		_, present := columns[part.end]
-		if part.start != "" {
-			_, present = columns[part.start]
-		}
 		if present {
 			presentParts = append(presentParts, part)
 			series = append(series, latencySeries{
@@ -221,10 +216,6 @@ func (c *evalCLI) Run() error {
 
 		partStart := t0
 		for p, part := range presentParts {
-			if part.start != "" {
-				series[p+1].latencies = append(series[p+1].latencies, row[columns[part.end]]-row[columns[part.start]])
-				continue
-			}
 			partEnd := min(max(row[columns[part.end]], partStart), t1)
 			series[p+1].latencies = append(series[p+1].latencies, partEnd-partStart)
 			partStart = partEnd
