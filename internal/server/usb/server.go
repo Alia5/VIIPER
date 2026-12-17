@@ -983,6 +983,9 @@ func endpointInterval(desc *usb.Descriptor, ep uint32) time.Duration {
 			if epDesc.BEndpointAddress != epAddr || epDesc.BMAttributes&0x03 != 0x03 {
 				continue
 			}
+			if desc.Device.Speed == usbSpeedHigh {
+				return usbMicroframe << (epDesc.BInterval - 1)
+			}
 			return time.Duration(epDesc.BInterval) * time.Millisecond
 		}
 	}
