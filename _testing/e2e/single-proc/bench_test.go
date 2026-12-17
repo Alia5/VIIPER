@@ -2,6 +2,7 @@ package singleproc_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"flag"
 	"fmt"
@@ -18,19 +19,19 @@ import (
 	"github.com/alecthomas/kong"
 
 	"github.com/Alia5/VIIPER/_testing/e2e/nanoclock"
+	"github.com/Alia5/VIIPER/device"
 	"github.com/Alia5/VIIPER/device/dualsense"
 	dualsensefull "github.com/Alia5/VIIPER/device/dualsense/full"
 	"github.com/Alia5/VIIPER/internal/cmd"
 	"github.com/Alia5/VIIPER/internal/server/api"
-	"github.com/Alia5/VIIPER/internal/server/api/handler"
 	"github.com/Alia5/VIIPER/internal/server/usb"
-	"github.com/Alia5/VIIPER/viiperclient"
+	"github.com/Alia5/VIIPER/virtualbus"
 )
 
 var (
 	outPath      = flag.String("out", "bench.csv", "Output CSV file.")
 	gap          = flag.Duration("gap", time.Millisecond, "Time between two samples; 0 sends each sample right after the previous report arrived.")
-	reportBuffer = flag.Int("report-buffer", 128, "Input reports the USB server buffers per endpoint until the host polls.")
+	reportBuffer = flag.Int("report-buffer", 16, "Input reports the USB server buffers per endpoint until the host polls.")
 )
 
 func BenchmarkDualSenseE2E(b *testing.B) {
@@ -41,14 +42,12 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 	var config cmd.Server
 	_, err := kong.Must(&config).Parse([]string{
 		"--usb.addr=localhost:0",
-		"--api.addr=localhost:0",
 	})
 	if err != nil {
 		b.Fatal(err)
 	}
 	config.USBServerConfig.ConnectionTimeout = config.ConnectionTimeout
 	config.USBServerConfig.ReportBuffer = *reportBuffer
-	config.APIServerConfig.ConnectionTimeout = config.ConnectionTimeout
 	config.USBServerConfig.BusCleanupTimeout = config.APIServerConfig.DeviceHandlerConnectTimeout
 
 	stamps := &usbipStamps{
@@ -67,27 +66,28 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 	<-usbServer.Ready()
 	defer usbServer.Close()
 
-	apiServer := api.New(usbServer, config.APIServerConfig.Addr, config.APIServerConfig, slog.Default())
-	apiServer.Router().Register("bus/create", handler.BusCreate(usbServer))
-	apiServer.Router().Register("bus/{id}/add", handler.BusDeviceAdd(usbServer, apiServer))
-	apiServer.Router().Register("bus/{id}/remove", handler.BusDeviceRemove(usbServer))
-	apiServer.Router().RegisterStream("bus/{busId}/{deviceid}", api.DeviceStreamHandler(usbServer))
-	err = apiServer.Start()
+	bus, err := virtualbus.NewWithBusID(usbServer.NextFreeBusID())
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer apiServer.Close()
-
-	client := viiperclient.New(apiServer.Addr())
-	bus, err := client.BusCreate(0)
+	err = usbServer.AddBus(bus)
 	if err != nil {
 		b.Fatal(err)
 	}
-	stream, device, err := client.AddDeviceAndConnect(b.Context(), bus.BusID, dualsensefull.TypeName, nil)
+	deviceCtx, cancelDevice := context.WithCancel(b.Context())
+	defer cancelDevice()
+	dualsenseDevice, err := dualsensefull.New(deviceCtx, nil)
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer stream.Close()
+	busDeviceCtx, err := bus.Add(dualsenseDevice, cancelDevice)
+	if err != nil {
+		b.Fatal(err)
+	}
+	err = api.AttachLocalhostClient(b.Context(), device.GetDeviceMeta(busDeviceCtx), usbServer.GetListenPort(), true, slog.Default())
+	if err != nil {
+		b.Fatal(err)
+	}
 
 	var dualsenseHID *os.File
 	for range hidOpenAttempts {
@@ -140,11 +140,10 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 		for nanoclock.Now() < nextStart {
 		}
 		t0 := nanoclock.Now()
-		err = stream.WriteBinary(&state)
+		sentState := state
+		dualsenseDevice.UpdateInputState(&sentState)
+		usb.NotifyReport(dualsenseDevice, dualsense.EndpointIn)
 		t0End := nanoclock.Now()
-		if err != nil {
-			b.Fatal(err)
-		}
 		nextStart = t0 + gap.Nanoseconds()
 		sends = append(sends, submitSample{
 			start: t0,
@@ -179,7 +178,7 @@ func BenchmarkDualSenseE2E(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	_, err = client.DeviceRemove(bus.BusID, device.DevID)
+	err = bus.Remove(dualsenseDevice)
 	if err != nil {
 		b.Fatal(err)
 	}
