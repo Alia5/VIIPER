@@ -36,6 +36,7 @@ it is unacceptable and unprofessional to expect a maintainer to spend their scar
 - Contributors can explain every line of code changed or discuss an issue commented on in detail, without further "help" from LLMs.
 - AI tools must not be listed as co-authors.  
   Only human contributors can accept accountability, and only humans can aquire copyright or agree to licensing.  
+  _Please note:_ Disclosing LLM usage and taking ownership are completely different things.
 - Bug reports and fixes must clearly state why they are important.  
     - What’s the impact radius of the bug?
     - Is it affecting real people and projects, or is the impact hypothetical?  
