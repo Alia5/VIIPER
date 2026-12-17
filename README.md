@@ -236,9 +236,56 @@ Useful for reverse engineering USB protocols and understanding how devices commu
 
 ### How is VIIPER different from other controller emulators?
 
-End-to-end input latency for virtual devices created with VIIPER could be typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).  
-On Localhost tcp overhead is minimal to non-existent.  
-See details at: [E2E latency bench](/_testing/e2e/README.md).  
+VIIPER is built from the ground up for flexibility, ease of use and is entirely platform independent (provided a USBIP-client is available) providing a wide variety of emulated devices.  
+Additionally VIIPER has cross-host networked input in mind and its own protocol is faster than plain USBIP alone, and handles authentication and encryption.  
+It was built with game-streaming/remote-play in mind and works well for that.
+
+Official client libraries are provided in many languages C++, C#, Rust, TypeScript and Go, though VIIPER is feedable from any language that can open up a socket!  
+On top of that, a linkable C library (libVIIPER) eliminating the need of a separately running process is provided.
+
+Many other controller emulation approaches require writing a custom (often kernel) driver for every device type you want to support.  
+VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace¹.
+
+| | **VIIPER** | ViGEm | HIDMaestro | libvirtualhid |
+| -------------- | ----------------- | ----------------- | ----------------- | ------------------------ |
+| **Cost** | Free, Open-Source | Free, Open-Source | Free, Open-Source | Paid license for Windows |
+| **Cross-Platform** | ✅ | ❌ (Windows only) | ❌ (Windows only) | ✅ |
+| **ARM** | ✅ | ✅ (Windows only) | ✅ (Windows only) | ❌ |
+| **Networked** | ✅ Authenticated and encrypted | ❌ | ❌ | ❌ |
+| **Language independent** | ✅ (any that can open a socket) | ❌ | ❌ | ❌ |
+| **Official clients** | C++, C#, Rust, TS, Go \| Plus linkable C library (libVIIPER) | C (ViGEmClient), .NET wrapper | .NET only (C/C++ need a NativeAOT shim) | C++ |
+| **Emulation Model** | Real USB device (any USB class) | Emulated USB (own bus) | HID only; USB only for 11 profiles | HID only |
+| **Requires elevation** | Install only (USBIP only) | Install only | Yes | Install only |
+| **E2E Latency** (multi process) | | | | |
+| local (median) ² | ~20-40µs (libVIIPER) \| ~30-60µs (server) | ~10-15µs | ~30-40µs (own driver) \| ~50-60µs (USBIP) | not benchmarked |
+| 1GB Ethernet (median) ² | ~200-300µs | n/a | n/a | n/a |
+| **Report integrity at 10kHz** (local) **²** | 0 dropped per 100k | 0 dropped, 1-3 out of order reports | 2-14 dropped per 10k | not benchmarked |
+| **Supported Devices** | | | | |
+| Keyboard | ✅ | ❌ | ✅ | ✅ |
+| Mouse | ✅ | ❌ | ✅ | ✅ |
+| Generic HID controller | ❌ soon™ | ❌ | ✅ (profiles) | ✅ |
+| Xbox360 | ✅ | ✅ | ✅ | ✅ |
+| Xbox Series | ❌ soon™ | ❌ | ✅ | ✅ |
+| DualShock4 | ✅ HID only | ✅ HID only | ✅ | ✅ HID only |
+| DualSense ( w/ speaker, haptics and microphone) | ✅ | ❌ | ✅ | HID only |
+| Switch Pro | ❌ | ❌ | ✅ | ✅ |
+| Switch 2 Pro | ✅ | ❌ | ✅ | ❌ |
+| Steam Controller (2015) | ❌ soon™ | ❌ | ✅ | ❌ |
+| Steam Controller (2) | ❌ soon™ | ❌ | ✅ | ❌ |
+| **Maintenance** | ✅ | ❌ | ✅ | ✅ |
+
+- **¹** USBIP itself does require a kernel driver.  
+    - On Linux, the USBIP driver is built into the kernel.  
+    - On Windows, [usbip-win2](https://github.com/vadimgrn/usbip-win2) provides a signed kernel mode driver.  
+    That driver is generic and does not need to know anything about specific device types.  
+    All device-type logic stays in userspace.  
+    Adding a new device type, updating VIIPER (the main emulation layer), never requires touching kernel code.
+
+- **²** Our benchmarks:  
+  For more information, see [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
+    - End-to-End from the feeder's send call to a HID read in a _separate process_  
+    - Networked: Client sending at 1kHz over Gigabit Ethernet or Wi-Fi 6E (6 GHz)
+      Clock offset corrected by software; _roughly_ +-30–70µs inaccuracy
 
 ---
 

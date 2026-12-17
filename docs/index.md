@@ -108,48 +108,117 @@ See the [API documentation](api/overview) for details
 USBIP is a protocol that allows USB devices to be shared over a network.  
 VIIPER uses it because it's already built into Linux and available for Windows, making virtual device emulation possible without writing custom kernel drivers yourself.
 
-### Why choose the standalone executable and interfacing via TCP over, and the (shared-object) libVIIPER library
-
-- Flexibility
-    - allows one to use VIIPER as a service on the same host as the USBIP-Client and use the feeder on a different, remote machine.
-    - allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
-    - Allows users to idenpendently update VIIPER to receive updates and bugfixes  without affecting other components or having to recompile applications themselves.  
-       This also takes away maintenance burdens for feeder-application developers (likely you)  
-- Faster! (not by much)  
-  libVIIPER is built with cgo, and as such, added context switches increase latency by a few microseconds compared to localhost sockets.
-
 ### Can I use VIIPER for gaming?
 
-Yes! VIIPER can create virtual input devices that appear as real hardware to games and applications.
+Yes! VIIPER can create virtual input devices that appear as real hardware to games and applications and are virtually indistinguishable.
+This works with Steam, games and any other application that supports the emulated device types.
 
-This works with Steam, native Windows games and any other application that supports the emulated device types.
+### Why VIIPER uses its own protocol for networked usage rather than USBIP directly
 
-### How is VIIPER different from other controller emulators?
+VIIPER's own protocol describes state changes, rather than raw USB traffic.
+As such it is far more efficient and reduces latency than raw USBIP.  
 
-Many controller emulation approaches require writing a custom kernel driver for every device type you want to support.  
-VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace.  
+Additionally, VIIPER's own protocol comes with authentication and encryption ensuring no other party on your network can read your keystrokes.  
 
-USBIP itself does require a kernel driver.  
-On Linux, the USBIP driver is built into the kernel.  
-On Windows, [usbip-win2](https://github.com/vadimgrn/usbip-win2) provides a signed kernel mode driver.  
-That driver is generic and does not need to know anything about specific device types.  
-All device-type logic stays in userspace.  
+### Why use TCP as opposed to UDP (or pipes or shared-memory on localhost)?
 
-This makes VIIPER portable, easier to extend and simpler to bundle with applications.  
-Adding a new device type never requires touching kernel code.
+Due too the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.  
+Rather than handling dropped input detection and retries ourselves, producing more code and risking more bugs, that responsibility is transferred to operating system, ensuring no Input gets dropped, while keeping efficiency high and delay low.
+
+Using a common path for all use-cases additionally keeps the implementation far simpler, consistent and easier to maintain.
+
+For networked connections it is worth noting here: It is important that Nagle's algorithm is disabled (`TCP_NODELAY`),
+and only a single send per state-change is made, which VIIPER's server and all official clients do by default.
+
+In case it isn't blatantly obvious at this point: In networked usage, the feeder should send input to a remote VIIPER server,
+which runs on the same host as the USBIP-client and where the virtual devices appear.
+
+See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
+
+### What about TCP overhead or input latency performance?
+
+End-to-end input latency for virtual devices created with VIIPER in localhost is typically well below 100µs (e.g. Windows / Ryzen 5950X test machine).  
+Even, networked, on ethernet connections or fast Wi-Fi, latency is typically below 1ms.  
+
+On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains, which is negligible. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.
+
+See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
 
 ### Can I add support for other device types?
 
 Yes! VIIPER's architecture is designed to be extensible.  
+Check the [xbox360 device implementation](./device/xbox360/) as a reference for creating new device types.  
 
-### What about the proxy mode?
+An easy to use, human understandable, way to create fully generic HID will be added soon™
 
-Proxy mode sits between a USBIP client and a USBIP server (like a Linux machine sharing real USB devices).  
-VIIPER intercepts and logs all USB traffic passing through, without handling the devices directly.  
+### Why choose the standalone executable (interfacing via TCP) over the (shared-object) libVIIPER library
+
+**Flexibility and compatibility**
+
+    - Efficient and safe networked usage:
+        - Ensure less overhead at latency by using VIIPER as a service on the same host as the USBIP-Client while using the feeder on a different, remote machine.
+        - Ensures safety of the connection with authentication and encryption built in
+    - Allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
+    - Works with any programming language that can open a socket
+    - Allows users to choose to which devices are routed
+    - Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.  
+       This also takes away maintenance burdens for feeder-application developers (likely you)
+
+### You mentioned proxying USBIP?
+
+VIIPER has a proxy mode that sits between a USBIP client and a USBIP server (like a Linux machine sharing real USB devices).  
+This intercepts and logs all URBs passing through, without handling the devices directly.  
 Useful for reverse engineering USB protocols and understanding how devices communicate.
 
-### What about TCP overhead or input latency performance?
+### How is VIIPER different from other controller emulators?
 
-End-to-end input latency for virtual devices created with VIIPER is well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).  
-On Localhost tcp overhead is minimal to non-existent.  
-See details at: [E2E latency bench](/_testing/e2e/README.md).  
+VIIPER is built from the ground up for flexibility, ease of use and is entirely platform independent (provided a USBIP-client is available) providing a wide variety of emulated devices.  
+Additionally VIIPER has cross-host networked input in mind and its own protocol is faster than plain USBIP alone, and handles authentication and encryption.  
+It was built with game-streaming/remote-play in mind and works well for that.
+
+Official client libraries are provided in many languages C++, C#, Rust, TypeScript and Go, though VIIPER is feedable from any language that can open up a socket!  
+On top of that, a linkable C library (libVIIPER) eliminating the need of a separately running process is provided.
+
+Many other controller emulation approaches require writing a custom (often kernel) driver for every device type you want to support.  
+VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace¹.
+
+| | **VIIPER** | ViGEm | HIDMaestro | libvirtualhid |
+| -------------- | ----------------- | ----------------- | ----------------- | ------------------------ |
+| **Cost** | Free, Open-Source | Free, Open-Source | Free, Open-Source | Paid license for Windows |
+| **Cross-Platform** | ✅ | ❌ (Windows only) | ❌ (Windows only) | ✅ |
+| **ARM** | ✅ | ✅ (Windows only) | ✅ (Windows only) | ❌ |
+| **Networked** | ✅ Authenticated and encrypted | ❌ | ❌ | ❌ |
+| **Language independent** | ✅ (any that can open a socket) | ❌ | ❌ | ❌ |
+| **Official clients** | C++, C#, Rust, TS, Go \| Plus linkable C library (libVIIPER) | C (ViGEmClient), .NET wrapper | .NET only (C/C++ need a NativeAOT shim) | C++ |
+| **Emulation Model** | Real USB device (any USB class) | Emulated USB (own bus) | HID only; USB only for 11 profiles | HID only |
+| **Requires elevation** | Install only (USBIP only) | Install only | Yes | Install only |
+| **E2E Latency** (multi process) | | | | |
+| local (median) ² | ~20-40µs (libVIIPER) \| ~30-60µs (server) | ~10-15µs | ~30-40µs (own driver) \| ~50-60µs (USBIP) | not benchmarked |
+| 1GB Ethernet (median) ² | ~200-300µs | n/a | n/a | n/a |
+| **Report integrity at 10kHz** (local) **²** | 0 dropped per 100k | 0 dropped, 1-3 out of order reports | 2-14 dropped per 10k | not benchmarked |
+| **Supported Devices** | | | | |
+| Keyboard | ✅ | ❌ | ✅ | ✅ |
+| Mouse | ✅ | ❌ | ✅ | ✅ |
+| Generic HID controller | ❌ soon™ | ❌ | ✅ (profiles) | ✅ |
+| Xbox360 | ✅ | ✅ | ✅ | ✅ |
+| Xbox Series | ❌ soon™ | ❌ | ✅ | ✅ |
+| DualShock4 | ✅ HID only | ✅ HID only | ✅ | ✅ HID only |
+| DualSense ( w/ speaker, haptics and microphone) | ✅ | ❌ | ✅ | HID only |
+| Switch Pro | ❌ | ❌ | ✅ | ✅ |
+| Switch 2 Pro | ✅ | ❌ | ✅ | ❌ |
+| Steam Controller (2015) | ❌ soon™ | ❌ | ✅ | ❌ |
+| Steam Controller (2) | ❌ soon™ | ❌ | ✅ | ❌ |
+| **Maintenance** | ✅ | ❌ | ✅ | ✅ |
+
+- **¹** USBIP itself does require a kernel driver.  
+    - On Linux, the USBIP driver is built into the kernel.  
+    - On Windows, [usbip-win2](https://github.com/vadimgrn/usbip-win2) provides a signed kernel mode driver.  
+    That driver is generic and does not need to know anything about specific device types.  
+    All device-type logic stays in userspace.  
+    Adding a new device type, updating VIIPER (the main emulation layer), never requires touching kernel code.
+
+- **²** Our benchmarks:  
+  For more information, see [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
+    - End-to-End from the feeder's send call to a HID read in a _separate process_  
+    - Networked: Client sending at 1 kHz over Gigabit Ethernet or Wi-Fi 6E (6 GHz)
+      Clock offset corrected by software; _roughly_ +-30–70µs inaccuracy
