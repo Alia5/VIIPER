@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Alia5/VIIPER/internal/log"
+	"github.com/Alia5/VIIPER/internal/server/spinconn"
 	"github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/usbip"
 	"github.com/Alia5/VIIPER/virtualbus"
@@ -393,6 +394,7 @@ func (s *Server) Serve(ln net.Listener) error {
 			}
 		}
 		s.logger.Info("Client connected", "remote", c.RemoteAddr())
+		c = spinconn.Wrap(c)
 		go func() {
 			if err := s.handleConn(c); err != nil {
 				if isClientDisconnect(err) {

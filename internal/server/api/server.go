@@ -15,6 +15,7 @@ import (
 
 	"github.com/Alia5/VIIPER/device"
 	"github.com/Alia5/VIIPER/internal/server/api/auth"
+	"github.com/Alia5/VIIPER/internal/server/spinconn"
 	"github.com/Alia5/VIIPER/internal/server/usb"
 	pusb "github.com/Alia5/VIIPER/usb"
 	"github.com/Alia5/VIIPER/viiperclient"
@@ -99,7 +100,7 @@ func (s *Server) serve() {
 				s.logger.Warn("failed to set TCP_NODELAY", "error", err)
 			}
 		}
-		go s.handleConn(c)
+		go s.handleConn(spinconn.Wrap(c))
 	}
 }
 
