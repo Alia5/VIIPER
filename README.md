@@ -30,7 +30,9 @@ VIIPER lets developers create and programmatically control virtual USB input dev
 enabling seamless integration for gaming, automation, testing and remote control scenarios.
 
 - Runs on Linux and Windows.  
-- _(Optional)_ network support built in: control devices over a network with lower overhead than raw USBIP alone.  
+- _(Optional)_ network support built in:  
+  VIIPER has remote-play/game-streaming in mind.  
+  It's own protocol is comes with authentication and encryption, while being faster and more efficient than raw USBIP alone.  
 - VIIPER abstracts away all USB / USBIP details.  
 - VIIPER is portable and runs entirely in userspace.  
     - Utilizes a generic USBIP kernel mode driver  
@@ -49,7 +51,8 @@ VIIPER comes in two distinct flavors:
   See Examples for C and C# [here](./examples/libVIIPER)  
   or the [libVIIPER documentation](docs/libviiper/overview.md) for details and examples.  
 
-For why you should pick one over the other see the [FAQ](#why-choose-the-standalone-executable-and-interfacing-via-tcp-over-the-shared-object-libviiper-library)
+For why you should pick one over the other see the [FAQ](#why-choose-the-standalone-executable-interfacing-via-tcp-over-the-shared-object-libviiper-library)  
+In most cases choosing the standlone server is preferrable.  
 
 Beyond device emulation, VIIPER can proxy real USB devices for traffic inspection and reverse engineering.
 
@@ -62,6 +65,11 @@ Beyond device emulation, VIIPER can proxy real USB devices for traffic inspectio
 - PS5 DualSense controller emulation (including Edge variant); see [Devices > DualSense Controller](docs/devices/dualsense.md)
     - with audio and audio-based haptics see [Devices > DualSense Controller (full w/ audio)](docs/devices/dualsense_full.md)
 - Nintendo Switch 2 Pro Controller emulation; see [Devices > Switch 2 Pro Controller](docs/devices/ns2pro.md)
+- Soon™:  
+    - Xbox Series
+    - Switch 1
+    - Steam Controller(s)
+    - Completely Generic, feeder controlled, USB-Controllers
 
 ## 🔌 Requirements
 
@@ -164,47 +172,69 @@ otherwise maintainers reserve the right to ignore and close your Issues, PRs, ev
 USBIP is a protocol that allows USB devices to be shared over a network.  
 VIIPER uses it because it's already built into Linux and available for Windows, making virtual device emulation possible without writing custom kernel drivers yourself.
 
-### Why choose the the standalone executable and interfacing via TCP over, and the (shared-object) libVIIPER library
-
-- Flexibility
-    - allows one to use VIIPER as a service on the same host as the USBIP-Client and use the feeder on a different, remote machine.
-    - allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
-    - Allows users to idenpendently update VIIPER to receive updates and bugfixes  without affecting other components or having to recompile applications themselves.  
-       This also takes away maintenance burdens for feeder-application developers (likely you)
-- Faster! (not by much)  
-  libVIIPER is built with cgo, and as such, added context switches increase latency by a few microseconds compared to localhost sockets.
-
 ### Can I use VIIPER for gaming?
 
-Yes! VIIPER can create virtual input devices that appear as real hardware to games and applications.  
-This works with Steam, native Windows games and any other application that supports the emulated device types.
+Yes! VIIPER can create virtual input devices that appear as real hardware to games and applications and are virtually indistinguishable.
+This works with Steam, games and any other application that supports the emulated device types.
 
-### How is VIIPER different from other controller emulators?
+### Why VIIPER uses its own protocol for networked usage rather than USBIP directly
 
-Many controller emulation approaches require writing a custom kernel driver for every device type you want to support.  
-VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace.  
+VIIPER's own protocol describes state changes, rather than raw USB traffic.
+As such it is far more efficient and reduces latency than raw USBIP.  
 
-USBIP itself does require a kernel driver.  
-On Linux, the USBIP driver is built into the kernel.  
-On Windows, [usbip-win2](https://github.com/vadimgrn/usbip-win2) provides a signed kernel mode driver.  
-That driver is generic and does not need to know anything about specific device types.  
-All device-type logic stays in userspace.  
+Additionally, VIIPER's own protocol comes with authentication and encryption ensuring no other party on your network can read your keystrokes.  
 
-This makes VIIPER portable, easier to extend and simpler to bundle with applications.  
-Adding a new device type never requires touching kernel code.
+### Why use TCP as opposed to UDP (or pipes or shared-memory on localhost)?
+
+Due too the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.  
+Rather than handling dropped input detection and retries ourselves, producing more code and risking more bugs, that responsibility is transferred to operating system, ensuring no Input gets dropped, while keeping efficiency high and delay low.
+
+Using a common path for all use-cases additionally keeps the implementation far simpler, consistent and easier to maintain.
+
+For networked connections it is worth noting here: It is important that Nagle's algorithm is disabled (`TCP_NODELAY`),
+and only a single send per state-change is made, which VIIPER's server and all official clients do by default.
+
+In case it isn't blatantly obvious at this point: In networked usage, the feeder should send input to a remote VIIPER server,
+which runs on the same host as the USBIP-client and where the virtual devices appear.
+
+See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
+
+### What about TCP overhead or input latency performance?
+
+End-to-end input latency for virtual devices created with VIIPER in localhost is typically well below 100µs (e.g. Windows / Ryzen 5950X test machine).  
+Even, networked, on ethernet connections or fast Wi-Fi, latency is typically below 1ms.  
+
+On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains, which is negligible. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.
+
+See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
 
 ### Can I add support for other device types?
 
 Yes! VIIPER's architecture is designed to be extensible.  
 Check the [xbox360 device implementation](./device/xbox360/) as a reference for creating new device types.  
 
+An easy to use, human understandable, way to create fully generic HID will be added soon™
+
+### Why choose the standalone executable (interfacing via TCP) over the (shared-object) libVIIPER library
+
+**Flexibility and compatibility**
+
+    - Efficient and safe networked usage:
+        - Ensure less overhead at latency by using VIIPER as a service on the same host as the USBIP-Client while using the feeder on a different, remote machine.
+        - Ensures safety of the connection with authentication and encryption built in
+    - Allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
+    - Works with any programming language that can open a socket
+    - Allows users to choose to which devices are routed
+    - Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.  
+       This also takes away maintenance burdens for feeder-application developers (likely you)
+
 ### You mentioned proxying USBIP?
 
-VIIPER as a proxy mode that sits between a USBIP client and a USBIP server (like a Linux machine sharing real USB devices).  
-THis intercepts and logs all URBs passing through, without handling the devices directly.  
+VIIPER has a proxy mode that sits between a USBIP client and a USBIP server (like a Linux machine sharing real USB devices).  
+This intercepts and logs all URBs passing through, without handling the devices directly.  
 Useful for reverse engineering USB protocols and understanding how devices communicate.
 
-### What about TCP overhead or input latency performance?
+### How is VIIPER different from other controller emulators?
 
 End-to-end input latency for virtual devices created with VIIPER could be typically well below 1 millisecond on a modern desktop (e.g. Windows / Ryzen 5950X test machine).  
 On Localhost tcp overhead is minimal to non-existent.  
@@ -242,8 +272,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
   For creating the OG Steam Controller (2015) and Steam Input (and the way it, understandably, works...)  
   that sent me down this rabbit hole in the first place  
   <sup>I kinda hate you guys... in good way(?) ;)</sup>
-- **USBIP** without VIIPER would not be possible.
+- **USBIP**; VIIPER would not be possible without it.
     - [USBIP](https://usbip.sourceforge.net/)
     - [USBIP-Win2](https://github.com/vadimgrn/usbip-win2)  
 - [SDL](https://www.libsdl.org/)  
   For their excellent work on input device handling, reducing reversing efforts to a minimum.
+- [NielK1](https://github.com/NielK1)  
+  for published information on the DualSense
