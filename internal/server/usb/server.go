@@ -729,13 +729,17 @@ func (s *Server) handleUrbStream(conn net.Conn, dev usb.Device) error {
 			in := &inEndpoint{
 				interval: endpointInterval(dev.GetDescriptor(), ep),
 			}
-			if in.interval > 0 {
-				in.resend = time.AfterFunc(in.interval, func() {
-					replyOldest(ep)
-				})
-				defer in.resend.Stop()
-			}
 			inEndpoints[ep] = in
+		}
+	}
+	for ep, in := range inEndpoints {
+		if in.interval > 0 {
+			in.mtx.Lock()
+			in.resend = time.AfterFunc(in.interval, func() {
+				replyOldest(ep)
+			})
+			in.mtx.Unlock()
+			defer in.resend.Stop()
 		}
 	}
 
