@@ -2128,7 +2128,7 @@ This works with Steam, games and any other application that supports the emulate
 As such it is far more efficient and reduces latency than raw USBIP.  </p>
 <p>Additionally, VIIPER's own protocol comes with authentication and encryption ensuring no other party on your network can read your keystrokes.  </p>
 <h3 id="why-use-tcp-as-opposed-to-udp-or-pipes-or-shared-memory-on-localhost">Why use TCP as opposed to UDP (or pipes or shared-memory on localhost)?</h3>
-<p>Due too the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.<br />
+<p>Due to the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.<br />
 Rather than handling dropped input detection and retries ourselves, producing more code and risking more bugs, that responsibility is transferred to operating system, ensuring no Input gets dropped, while keeping efficiency high and delay low.</p>
 <p>Using a common path for all use-cases additionally keeps the implementation far simpler, consistent and easier to maintain.</p>
 <p>For networked connections it is worth noting here: It is important that Nagle's algorithm is disabled (<code>TCP_NODELAY</code>),
@@ -2137,9 +2137,9 @@ and only a single send per state-change is made, which VIIPER's server and all o
 which runs on the same host as the USBIP-client and where the virtual devices appear.</p>
 <p>See details at <a href="https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md">E2E latency bench</a></p>
 <h3 id="what-about-tcp-overhead-or-input-latency-performance">What about TCP overhead or input latency performance?</h3>
+<p>On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.</p>
 <p>End-to-end input latency for virtual devices created with VIIPER in localhost is typically well below 100µs (e.g. Windows / Ryzen 5950X test machine).<br />
 Even, networked, on ethernet connections or fast Wi-Fi, latency is typically below 1ms.  </p>
-<p>On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains, which is negligible. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.</p>
 <p>See details at <a href="https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md">E2E latency bench</a></p>
 <h3 id="can-i-add-support-for-other-device-types">Can I add support for other device types?</h3>
 <p>Yes! VIIPER's architecture is designed to be extensible.<br />
@@ -2155,7 +2155,7 @@ Check the <a href="./device/xbox360/">xbox360 device implementation</a> as a ref
 </li>
 <li>Allows for software written utilizing VIIPER to <strong>not be</strong> licensed under the terms of the GPLv3</li>
 <li>Works with any programming language that can open a socket</li>
-<li>Allows users to choose to which devices are routed</li>
+<li>Allows users to choose to which devices are routed whatever machine they want</li>
 <li>Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.<br />
    This also takes away maintenance burdens for feeder-application developers (likely you)</li>
 </ul>
@@ -2169,8 +2169,7 @@ Additionally VIIPER has cross-host networked input in mind and its own protocol 
 It was built with game-streaming/remote-play in mind and works well for that.</p>
 <p>Official client libraries are provided in many languages C++, C#, Rust, TypeScript and Go, though VIIPER is feedable from any language that can open up a socket!<br />
 On top of that, a linkable C library (libVIIPER) eliminating the need of a separately running process is provided.</p>
-<p>Many other controller emulation approaches require writing a custom (often kernel) driver for every device type you want to support.<br />
-VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace¹.</p>
+<p>VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace¹.</p>
 <table>
 <thead>
 <tr>
@@ -2226,7 +2225,7 @@ VIIPER uses USBIP to handle the USB protocol layer, so device emulation code liv
 </tr>
 <tr>
 <td><strong>Emulation Model</strong></td>
-<td>Real USB device (any USB class)</td>
+<td>✅ Real, full USB device</td>
 <td>Emulated USB (own bus)</td>
 <td>HID only; USB only for 11 profiles</td>
 <td>HID only</td>
@@ -2260,10 +2259,10 @@ VIIPER uses USBIP to handle the USB protocol layer, so device emulation code liv
 <td>n/a</td>
 </tr>
 <tr>
-<td><strong>Report integrity at 10kHz</strong> (local) <strong>²</strong></td>
-<td>0 dropped per 100k</td>
+<td><strong>Dropped inputs</strong> (at 10kHz, local) <strong>²</strong></td>
+<td>✅ 0</td>
 <td>0 dropped, 1-3 out of order reports</td>
-<td>2-14 dropped per 10k</td>
+<td>❌ 2-17 dropped per 10k</td>
 <td>not benchmarked</td>
 </tr>
 <tr>
