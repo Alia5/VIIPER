@@ -33,26 +33,19 @@ func (s *Conn) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	nonce := make([]byte, 12)
+	var nonce [12]byte
 	binary.BigEndian.PutUint64(nonce[4:], s.sendCtr)
 	s.sendCtr++
 
-	ct := s.aead.Seal(nil, nonce, p, nil)
-	length := uint32(len(nonce) + len(ct))
+	packet := make([]byte, 4, 4+len(nonce)+len(p)+s.aead.Overhead())
+	packet = append(packet, nonce[:]...)
+	packet = s.aead.Seal(packet, nonce[:], p, nil)
+	binary.BigEndian.PutUint32(packet, uint32(len(packet)-4))
 
-	var hdr [4]byte
-	binary.BigEndian.PutUint32(hdr[:], length)
-
-	if i, err := s.Conn.Write(hdr[:]); err != nil {
-		return i, err
+	_, err := s.Conn.Write(packet)
+	if err != nil {
+		return 0, err
 	}
-	if i, err := s.Conn.Write(nonce); err != nil {
-		return i, err
-	}
-	if i, err := s.Conn.Write(ct); err != nil {
-		return i, err
-	}
-
 	return len(p), nil
 }
 

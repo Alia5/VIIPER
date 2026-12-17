@@ -226,19 +226,20 @@ internal class EncryptedStream : Stream
         using var chacha = new ChaCha20Poly1305(_sessionKey);
         chacha.Encrypt(nonce, plaintext, ciphertext, tag);
         
-        var packet = new byte[nonce.Length + ciphertext.Length + tag.Length];
-        Buffer.BlockCopy(nonce, 0, packet, 0, nonce.Length);
-        Buffer.BlockCopy(ciphertext, 0, packet, nonce.Length, ciphertext.Length);
-        Buffer.BlockCopy(tag, 0, packet, nonce.Length + ciphertext.Length, tag.Length);
-        
-        var lengthBytes = BitConverter.GetBytes((uint)packet.Length);
+        var packetLength = nonce.Length + ciphertext.Length + tag.Length;
+        var lengthBytes = BitConverter.GetBytes((uint)packetLength);
         if (BitConverter.IsLittleEndian)
         {
             Array.Reverse(lengthBytes); // Convert to big-endian
         }
-        
-        await _innerStream.WriteAsync(lengthBytes, 0, 4, cancellationToken);
-        await _innerStream.WriteAsync(packet, 0, packet.Length, cancellationToken);
+
+        var frame = new byte[lengthBytes.Length + packetLength];
+        Buffer.BlockCopy(lengthBytes, 0, frame, 0, lengthBytes.Length);
+        Buffer.BlockCopy(nonce, 0, frame, lengthBytes.Length, nonce.Length);
+        Buffer.BlockCopy(ciphertext, 0, frame, lengthBytes.Length + nonce.Length, ciphertext.Length);
+        Buffer.BlockCopy(tag, 0, frame, lengthBytes.Length + nonce.Length + ciphertext.Length, tag.Length);
+
+        await _innerStream.WriteAsync(frame, 0, frame.Length, cancellationToken);
     }
 
     public override int Read(byte[] buffer, int offset, int count)

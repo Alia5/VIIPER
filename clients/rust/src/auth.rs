@@ -244,12 +244,11 @@ impl Write for EncryptedStream {
         let ciphertext = inner.cipher.encrypt(nonce, buf)
             .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "Encryption failed"))?;
         
-        let packet = [&nonce_bytes[..], ciphertext.as_slice()].concat();
-        let len_buf = (packet.len() as u32).to_be_bytes();
-        
-        inner.stream.write_all(&len_buf)?;
-        inner.stream.write_all(&packet)?;
-        
+        let len_buf = ((nonce_bytes.len() + ciphertext.len()) as u32).to_be_bytes();
+        let frame = [&len_buf[..], &nonce_bytes[..], ciphertext.as_slice()].concat();
+
+        inner.stream.write_all(&frame)?;
+
         Ok(buf.len())
     }
     
