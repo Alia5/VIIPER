@@ -9,7 +9,7 @@ typedef struct {
 	uint64_t connection_timeout_ms; // default 30000 (30s)
 	uint64_t device_handler_connect_timeout_ms; // default 5000 (5s)
 	uint32_t write_batch_flush_interval_ms; // default 1 (1ms)
-	uint32_t report_buffer; // default 0 (latest report only)
+	uint32_t report_buffer; // default 16
 } USBServerConfig;
 
 typedef uintptr_t USBServerHandle;
@@ -50,6 +50,7 @@ func NewUSBServer(config *C.USBServerConfig, outHandle *C.USBServerHandle, logCa
 	connectionTimeout := time.Duration(config.connection_timeout_ms) * time.Millisecond
 	busCleanupTimeout := time.Duration(config.device_handler_connect_timeout_ms) * time.Millisecond
 	writeBatchFlushInterval := time.Duration(config.write_batch_flush_interval_ms) * time.Millisecond
+	reportBuffer := int(config.report_buffer)
 
 	if addr == "" {
 		addr = ":3241"
@@ -59,6 +60,9 @@ func NewUSBServer(config *C.USBServerConfig, outHandle *C.USBServerHandle, logCa
 	}
 	if busCleanupTimeout == 0 {
 		busCleanupTimeout = 5 * time.Second
+	}
+	if reportBuffer == 0 {
+		reportBuffer = 16
 	}
 
 	var logger *slog.Logger
@@ -83,7 +87,7 @@ func NewUSBServer(config *C.USBServerConfig, outHandle *C.USBServerHandle, logCa
 		ConnectionTimeout:       connectionTimeout,
 		BusCleanupTimeout:       busCleanupTimeout,
 		WriteBatchFlushInterval: writeBatchFlushInterval,
-		ReportBuffer:            int(config.report_buffer),
+		ReportBuffer:            reportBuffer,
 	}, logger, nil)
 
 	readyChan := s.Ready()

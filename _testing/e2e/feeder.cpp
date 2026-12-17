@@ -52,6 +52,7 @@ int main(int argc, char **argv)
 #ifdef FEEDER_LIBVIIPER
     USBServerConfig server_config = USBServerConfig();
     server_config.addr = LIBVIIPER_USBIP_ADDRESS;
+    server_config.report_buffer = 16;
     USBServerHandle server;
     std::uint32_t bus_id;
     DSDeviceHandle dualsense;
