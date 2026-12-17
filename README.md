@@ -219,14 +219,14 @@ An easy to use, human understandable, way to create fully generic HID will be ad
 
 **Flexibility and compatibility**
 
-    - Efficient and safe networked usage:
-        - Ensure less overhead at latency by using VIIPER as a service on the same host as the USBIP-Client while using the feeder on a different, remote machine.
-        - Ensures safety of the connection with authentication and encryption built in
-    - Allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
-    - Works with any programming language that can open a socket
-    - Allows users to choose to which devices are routed
-    - Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.  
-       This also takes away maintenance burdens for feeder-application developers (likely you)
+- Efficient and safe networked usage:
+    - Ensure less overhead at latency by using VIIPER as a service on the same host as the USBIP-Client while using the feeder on a different, remote machine.
+    - Ensures safety of the connection with authentication and encryption built in
+- Allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
+- Works with any programming language that can open a socket
+- Allows users to choose to which devices are routed
+- Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.  
+   This also takes away maintenance burdens for feeder-application developers (likely you)
 
 ### You mentioned proxying USBIP?
 
@@ -284,7 +284,7 @@ VIIPER uses USBIP to handle the USB protocol layer, so device emulation code liv
 - **²** Our benchmarks:  
   For more information, see [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
     - End-to-End from the feeder's send call to a HID read in a _separate process_  
-    - Networked: Client sending at 1kHz over Gigabit Ethernet or Wi-Fi 6E (6 GHz)
+    - Networked: Client sending at 1 kHz over Gigabit Ethernet or Wi-Fi 6E (6 GHz)
       Clock offset corrected by software; _roughly_ +-30–70µs inaccuracy
 
 ---
