@@ -186,7 +186,7 @@ Additionally, VIIPER's own protocol comes with authentication and encryption ens
 
 ### Why use TCP as opposed to UDP (or pipes or shared-memory on localhost)?
 
-Due too the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.  
+Due to the VIIPER protocol describing state changes, missing an input for motion based inputs, like mice or gyro-sensors, can be costly and lead to a far more inconsistent feel.  
 Rather than handling dropped input detection and retries ourselves, producing more code and risking more bugs, that responsibility is transferred to operating system, ensuring no Input gets dropped, while keeping efficiency high and delay low.
 
 Using a common path for all use-cases additionally keeps the implementation far simpler, consistent and easier to maintain.
@@ -201,10 +201,10 @@ See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_te
 
 ### What about TCP overhead or input latency performance?
 
+On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.
+
 End-to-end input latency for virtual devices created with VIIPER in localhost is typically well below 100µs (e.g. Windows / Ryzen 5950X test machine).  
 Even, networked, on ethernet connections or fast Wi-Fi, latency is typically below 1ms.  
-
-On localhost TCP-overhead is optimized mostly away, only negligable socket overhead remains, which is negligible. The delay of your OS's scheduler waking a thread is much, much larger and more inconsistent, making the very optimized socket on localhost essentially free.
 
 See details at [E2E latency bench](https://github.com/Alia5/VIIPER/blob/main/_testing/e2e/README.md)
 
@@ -224,7 +224,7 @@ An easy to use, human understandable, way to create fully generic HID will be ad
     - Ensures safety of the connection with authentication and encryption built in
 - Allows for software written utilizing VIIPER to **not be** licensed under the terms of the GPLv3
 - Works with any programming language that can open a socket
-- Allows users to choose to which devices are routed
+- Allows users to choose to which devices are routed whatever machine they want
 - Allows users to independently update VIIPER to receive updates and bugfixes without affecting other components or having to recompile applications themselves.  
    This also takes away maintenance burdens for feeder-application developers (likely you)
 
@@ -243,7 +243,6 @@ It was built with game-streaming/remote-play in mind and works well for that.
 Official client libraries are provided in many languages C++, C#, Rust, TypeScript and Go, though VIIPER is feedable from any language that can open up a socket!  
 On top of that, a linkable C library (libVIIPER) eliminating the need of a separately running process is provided.
 
-Many other controller emulation approaches require writing a custom (often kernel) driver for every device type you want to support.  
 VIIPER uses USBIP to handle the USB protocol layer, so device emulation code lives entirely in userspace¹.
 
 | | **VIIPER** | ViGEm | HIDMaestro | libvirtualhid |
@@ -254,12 +253,12 @@ VIIPER uses USBIP to handle the USB protocol layer, so device emulation code liv
 | **Networked** | ✅ Authenticated and encrypted | ❌ | ❌ | ❌ |
 | **Language independent** | ✅ (any that can open a socket) | ❌ | ❌ | ❌ |
 | **Official clients** | C++, C#, Rust, TS, Go \| Plus linkable C library (libVIIPER) | C (ViGEmClient), .NET wrapper | .NET only (C/C++ need a NativeAOT shim) | C++ |
-| **Emulation Model** | Real USB device (any USB class) | Emulated USB (own bus) | HID only; USB only for 11 profiles | HID only |
+| **Emulation Model** | ✅ Real, full USB device | Emulated USB (own bus) | HID only; USB only for 11 profiles | HID only |
 | **Requires elevation** | Install only (USBIP only) | Install only | Yes | Install only |
 | **E2E Latency** (multi process) | | | | |
 | local (median) ² | ~20-40µs (libVIIPER) \| ~30-60µs (server) | ~10-15µs | ~30-40µs (own driver) \| ~50-60µs (USBIP) | not benchmarked |
 | 1GB Ethernet (median) ² | ~200-300µs | n/a | n/a | n/a |
-| **Report integrity at 10kHz** (local) **²** | 0 dropped per 100k | 0 dropped, 1-3 out of order reports | 2-14 dropped per 10k | not benchmarked |
+| **Dropped inputs** (at 10kHz, local) **²** | ✅ 0 | 0 dropped, 1-3 out of order reports | ❌ 2-17 dropped per 10k | not benchmarked |
 | **Supported Devices** | | | | |
 | Keyboard | ✅ | ❌ | ✅ | ✅ |
 | Mouse | ✅ | ❌ | ✅ | ✅ |
