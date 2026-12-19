@@ -317,8 +317,8 @@ func (d *DualShock4) featureReportBoardInfo() []byte {
 	buildTimeStr := d.metaState.BuildTime.Format("15:04:05")
 	d.mtx.Unlock()
 
-	copy(report[1:16], buildDateStr)
-	copy(report[16:32], buildTimeStr)
+	copy(report[1:17], buildDateStr)
+	copy(report[17:33], buildTimeStr)
 	binary.LittleEndian.PutUint16(report[33:35], HardwareVersionMajor)
 	binary.LittleEndian.PutUint16(report[35:37], HardwareVersionMinor)
 	binary.LittleEndian.PutUint32(report[37:41], SoftwareVersionMajor)

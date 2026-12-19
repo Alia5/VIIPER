@@ -19,6 +19,22 @@ import (
 	_ "github.com/Alia5/VIIPER/internal/registry" // Register devices
 )
 
+func TestBoardInfoBuildDateAndTime(t *testing.T) {
+	d, err := dualshock4.New(t.Context(), nil)
+	if !assert.NoError(t, err) {
+		return
+	}
+	// The board-info report starts with the report ID and two 16-byte,
+	// NUL-padded fields for the build date and time.
+	report, ok := d.HandleControl(0xa1, 0x01, 0x03a3, 0, 49, nil)
+	if !assert.True(t, ok) || !assert.Len(t, report, 49) {
+		return
+	}
+	assert.Equal(t, byte(0xa3), report[0])
+	assert.Equal(t, "Sep 17 2021\x00\x00\x00\x00\x00", string(report[1:17]))
+	assert.Equal(t, "11:34:00\x00\x00\x00\x00\x00\x00\x00\x00", string(report[17:33]))
+}
+
 func TestInputReports(t *testing.T) {
 	type testCase struct {
 		name           string
