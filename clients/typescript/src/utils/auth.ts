@@ -1,6 +1,3 @@
-// Auto-generated VIIPER TypeScript Client Library
-// DO NOT EDIT - This file is generated from the VIIPER server codebase
-
 import { Socket } from 'net';
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, createHash, createHmac } from 'crypto';
 import { Duplex } from 'stream';

@@ -1,6 +1,3 @@
-// Auto-generated VIIPER C# Client Library
-// DO NOT EDIT - This file is generated from the VIIPER server codebase
-
 using System;
 using System.Collections.Generic;
 using System.Text.Json;

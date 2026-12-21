@@ -1,6 +1,3 @@
-// Auto-generated VIIPER TypeScript Client Library
-// DO NOT EDIT - This file is generated from the VIIPER server codebase
-
 import { Socket } from 'net';
 import { BinaryWriter } from './utils/binary';
 import { EventEmitter } from 'events';

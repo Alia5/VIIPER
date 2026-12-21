@@ -1,7 +1,3 @@
-// Auto-generated VIIPER TypeScript Client Library
-// DO NOT EDIT - This file is generated from the VIIPER server codebase
-
-
 import { Socket } from 'net';
 import { TextDecoder, TextEncoder } from 'util';
 import type * as Types from './types/ManagementDtos';
