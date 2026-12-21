@@ -1,8 +1,8 @@
 package sdl
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../../_testing/e2e/deps/SDL/include
-#cgo LDFLAGS: -L${SRCDIR}/../../../../_testing/e2e/deps/SDL/build/Debug -lSDL3
+#cgo CFLAGS: -I${SRCDIR}/../../../../extdeps/SDL/include
+#cgo LDFLAGS: -L${SRCDIR}/../../../../extdeps/SDL/build/Debug -lSDL3
 
 #include <stdlib.h>
 

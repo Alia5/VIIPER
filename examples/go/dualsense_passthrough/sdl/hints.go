@@ -1,7 +1,7 @@
 package sdl
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../../_testing/e2e/deps/SDL/include
+#cgo CFLAGS: -I${SRCDIR}/../../../../extdeps/SDL/include
 
 #include <stdlib.h>
 
@@ -202,7 +202,6 @@ var (
 	HintEglLibrary                         Hint = Hint(C.SDL_HINT_EGL_LIBRARY)
 	HintOpenGLEsDriver                     Hint = Hint(C.SDL_HINT_OPENGL_ES_DRIVER)
 	HintOpenGLForceSRGBFramebuffer         Hint = Hint(C.SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER)
-	HintOpenvrLibrary                      Hint = Hint(C.SDL_HINT_OPENVR_LIBRARY)
 	HintOrientations                       Hint = Hint(C.SDL_HINT_ORIENTATIONS)
 	HintPollSentinel                       Hint = Hint(C.SDL_HINT_POLL_SENTINEL)
 	HintPreferredLocales                   Hint = Hint(C.SDL_HINT_PREFERRED_LOCALES)

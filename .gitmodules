@@ -1,0 +1,4 @@
+[submodule "extdeps/SDL"]
+	path = extdeps/SDL
+	url = https://github.com/libsdl-org/SDL
+	branch = main
