@@ -21,12 +21,13 @@ import (
 )
 
 type DualSense struct {
+	device.OutputCallback[OutputState]
+
 	ctx context.Context
 
 	inputState *InputState
 	metaState  *MetaState
 
-	outputFunc func(OutputState)
 	descriptor usb.Descriptor
 
 	triggerR2  triggerState
@@ -178,10 +179,6 @@ func (d *DualSense) SetMetaState(meta MetaState) {
 	d.metaState = &meta
 }
 
-func (d *DualSense) SetOutputCallback(f func(OutputState)) {
-	d.outputFunc = f
-}
-
 func (d *DualSense) UpdateInputState(state *InputState) {
 	d.mtx.Lock()
 	d.inputState = state
@@ -316,9 +313,7 @@ func (d *DualSense) handleOutputReport(out []byte) {
 	}
 	d.triggerMtx.Unlock()
 
-	if d.outputFunc != nil {
-		d.outputFunc(state)
-	}
+	d.EmitOutput(state)
 }
 
 func ParseOutputReport(out []byte) OutputState {

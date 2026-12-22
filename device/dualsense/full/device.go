@@ -40,6 +40,7 @@ type Device struct {
 	ctx context.Context
 
 	*dualsense.DualSense
+	device.OutputCallback[OutputState]
 
 	descriptor usb.Descriptor
 	edge       bool
@@ -53,7 +54,6 @@ type Device struct {
 	microphoneFeatureUnit audioFeatureUnit
 	altSettings           [interfaceCount]uint8
 
-	outputFunc      func(OutputState)
 	audioOutputFunc func(pcm []byte)
 	microphoneFunc  func(pcm []byte)
 	microphoneMuted bool
@@ -261,12 +261,6 @@ func (d *Device) UpdateInputState(state *dualsense.InputState) {
 	usbserver.NotifyReport(d, dualsense.EndpointIn)
 }
 
-func (d *Device) SetOutputCallback(f func(OutputState)) {
-	d.audioMtx.Lock()
-	d.outputFunc = f
-	d.audioMtx.Unlock()
-}
-
 func (d *Device) SetAudioOutputCallback(f func(pcm []byte)) {
 	d.audioMtx.Lock()
 	d.audioOutputFunc = f
@@ -296,11 +290,8 @@ func (d *Device) handleOutputReport(report []byte) {
 	if state.UpdateFlags2&dualsense.UpdateFlag2PowerSaveControl != 0 {
 		d.microphoneMuted = state.PowerSaveControl&PowerSaveControlMicrophoneMute != 0
 	}
-	outputFunc := d.outputFunc
 	d.audioMtx.Unlock()
-	if outputFunc != nil {
-		outputFunc(state)
-	}
+	d.EmitOutput(state)
 }
 
 func (d *Device) setMicrophoneMuteState(report []byte) {

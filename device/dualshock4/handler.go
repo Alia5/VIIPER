@@ -80,16 +80,17 @@ func (h *handler) StreamHandler() api.StreamHandlerFunc {
 			return fmt.Errorf("%w: expected DualShock4", device.ErrWrongDeviceType)
 		}
 
-		ds4.SetOutputCallback(func(feedback OutputState) {
+		enqueue, stopFeedback := api.StartFeedbackWriter(ds4.ctx, conn, logger)
+		defer stopFeedback()
+		clearOutputCallback := ds4.SetOutputCallback(func(feedback OutputState) {
 			data, err := feedback.MarshalBinary()
 			if err != nil {
 				logger.Error("failed to marshal feedback", "error", err)
 				return
 			}
-			if _, err := conn.Write(data); err != nil {
-				logger.Error("failed to send feedback", "error", err)
-			}
+			enqueue(data)
 		})
+		defer clearOutputCallback()
 
 		buf := make([]byte, 31)
 		for {

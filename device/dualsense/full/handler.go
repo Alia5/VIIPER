@@ -70,17 +70,17 @@ func (h *handler) StreamHandler() api.StreamHandlerFunc {
 		}
 		defer d.ReleaseSerialAndMAC()
 
-		d.SetOutputCallback(func(output OutputState) {
-			data, err := output.MarshalBinary()
+		enqueue, stopFeedback := api.StartFeedbackWriter(d.ctx, conn, logger)
+		defer stopFeedback()
+		clearOutputCallback := d.SetOutputCallback(func(feedback OutputState) {
+			data, err := feedback.MarshalBinary()
 			if err != nil {
 				logger.Error("failed to marshal feedback", "error", err)
 				return
 			}
-			_, err = conn.Write(data)
-			if err != nil {
-				logger.Error("failed to send feedback", "error", err)
-			}
+			enqueue(data)
 		})
+		defer clearOutputCallback()
 
 		buf := make([]byte, dualsense.InputStateSize)
 		for {
