@@ -15,15 +15,14 @@ import (
 )
 
 type NS2Pro struct {
+	device.OutputCallback[OutputState]
+
 	ctx context.Context
 
-	stateMu        sync.Mutex
-	inputState     *InputState
-	metaState      *MetaState
-	outputMu       sync.RWMutex
-	outputCallback func(OutputState)
-	outputVersion  uint64
-	descriptor     usb.Descriptor
+	stateMu    sync.Mutex
+	inputState *InputState
+	metaState  *MetaState
+	descriptor usb.Descriptor
 
 	protoMu           sync.Mutex
 	activeReportID    uint8
@@ -85,22 +84,6 @@ func New(ctx context.Context, o *device.CreateOptions) (*NS2Pro, error) {
 		}
 	}
 	return d, nil
-}
-
-func (d *NS2Pro) SetOutputCallback(f func(OutputState)) func() {
-	d.outputMu.Lock()
-	d.outputVersion++
-	version := d.outputVersion
-	d.outputCallback = f
-	d.outputMu.Unlock()
-
-	return func() {
-		d.outputMu.Lock()
-		if d.outputVersion == version {
-			d.outputCallback = nil
-		}
-		d.outputMu.Unlock()
-	}
 }
 
 func (d *NS2Pro) UpdateInputState(state InputState) {
@@ -263,16 +246,7 @@ func (d *NS2Pro) handleOutputReport(out []byte) {
 	copy(feedback.LeftRumble[:], payload[0:16])
 	copy(feedback.RightRumble[:], payload[16:32])
 	feedback.Flags = OutputFlagRumble
-	d.emitOutput(feedback)
-}
-
-func (d *NS2Pro) emitOutput(feedback OutputState) {
-	d.outputMu.RLock()
-	callback := d.outputCallback
-	d.outputMu.RUnlock()
-	if callback != nil {
-		callback(feedback)
-	}
+	d.EmitOutput(feedback)
 }
 
 func (d *NS2Pro) enqueueResponse(resp []byte) {

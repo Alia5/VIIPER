@@ -26,7 +26,7 @@ func (d *NS2Pro) handleBulkOut(out []byte) {
 
 func (d *NS2Pro) handlePlayerLEDCommand(seq, sub uint8, out []byte) {
 	if sub == subPlayerLEDSet && len(out) >= 9 {
-		d.emitOutput(OutputState{
+		d.EmitOutput(OutputState{
 			Flags:         OutputFlagLED,
 			PlayerLedMask: out[8],
 		})

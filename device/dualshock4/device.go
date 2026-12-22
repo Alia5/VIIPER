@@ -17,12 +17,13 @@ import (
 )
 
 type DualShock4 struct {
+	device.OutputCallback[OutputState]
+
 	ctx context.Context
 
 	inputState *InputState
 	metaState  *MetaState
 
-	outputFunc func(OutputState)
 	descriptor usb.Descriptor
 
 	probeSelector       [3]byte
@@ -103,10 +104,6 @@ func (d *DualShock4) SetMetaState(meta MetaState) {
 	d.metaState = &meta
 }
 
-func (d *DualShock4) SetOutputCallback(f func(OutputState)) {
-	d.outputFunc = f
-}
-
 func (d *DualShock4) UpdateInputState(state *InputState) {
 	d.mtx.Lock()
 	d.inputState = state
@@ -150,9 +147,7 @@ func (d *DualShock4) HandleTransfer(ctx context.Context, ep uint32, dir uint32, 
 
 	if dir == usbip.DirOut && ep == 3 {
 		if len(out) >= 11 && out[0] == ReportIDOutput {
-			if d.outputFunc != nil {
-				d.outputFunc(parseOutputReport(out))
-			}
+			d.EmitOutput(parseOutputReport(out))
 		}
 	}
 
@@ -212,9 +207,7 @@ func (d *DualShock4) HandleControl(bmRequestType, bRequest uint8, wValue, wIndex
 				}
 				return nil, true
 			case reportType == reportTypeOutput && reportID == ReportIDOutput && len(data) >= 11:
-				if d.outputFunc != nil {
-					d.outputFunc(parseOutputReport(data))
-				}
+				d.EmitOutput(parseOutputReport(data))
 				return nil, true
 			}
 		}

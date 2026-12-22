@@ -110,16 +110,7 @@ func (h *Handler) StreamHandler() api.StreamHandlerFunc {
 			return fmt.Errorf("%w: expected DualSenseEdge", device.ErrWrongDeviceType)
 		}
 
-		dse.SetOutputCallback(func(feedback OutputState) {
-			data, err := feedback.MarshalBinary()
-			if err != nil {
-				logger.Error("failed to marshal feedback", "error", err)
-				return
-			}
-			if _, err := conn.Write(data); err != nil {
-				logger.Error("failed to send feedback", "error", err)
-			}
-		})
+		defer dse.startFeedback(conn, logger)()
 
 		buf := make([]byte, InputStateSize)
 		for {
@@ -137,6 +128,22 @@ func (h *Handler) StreamHandler() api.StreamHandlerFunc {
 			}
 			dse.UpdateInputState(&state)
 		}
+	}
+}
+
+func (d *DualSense) startFeedback(conn net.Conn, logger *slog.Logger) func() {
+	enqueue, stopFeedback := api.StartFeedbackWriter(d.ctx, conn, logger)
+	clearOutputCallback := d.SetOutputCallback(func(feedback OutputState) {
+		data, err := feedback.MarshalBinary()
+		if err != nil {
+			logger.Error("failed to marshal feedback", "error", err)
+			return
+		}
+		enqueue(data)
+	})
+	return func() {
+		clearOutputCallback()
+		stopFeedback()
 	}
 }
 

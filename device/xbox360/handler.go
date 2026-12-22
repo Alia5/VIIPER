@@ -37,16 +37,17 @@ func (h *handler) StreamHandler() api.StreamHandlerFunc {
 			return fmt.Errorf("device is not xbox360")
 		}
 
-		xdev.SetRumbleCallback(func(rumble XRumbleState) {
-			data, err := rumble.MarshalBinary()
+		enqueue, stopFeedback := api.StartFeedbackWriter(xdev.ctx, conn, logger)
+		defer stopFeedback()
+		clearOutputCallback := xdev.SetOutputCallback(func(feedback XRumbleState) {
+			data, err := feedback.MarshalBinary()
 			if err != nil {
-				logger.Error("failed to marshal rumble", "error", err)
+				logger.Error("failed to marshal feedback", "error", err)
 				return
 			}
-			if _, err := conn.Write(data); err != nil {
-				logger.Error("failed to send rumble", "error", err)
-			}
+			enqueue(data)
 		})
+		defer clearOutputCallback()
 
 		buf := make([]byte, 20)
 		for {
