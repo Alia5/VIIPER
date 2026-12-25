@@ -75,11 +75,6 @@
     <label class="md-overlay" for="__drawer"></label>
     <div data-md-component="skip">
       
-        
-        <a href="#fixes" class="md-skip">
-          Skip to content
-        </a>
-      
     </div>
     <div data-md-component="announce">
       
@@ -1581,36 +1576,6 @@
   
   
   
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#fixes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        🐛 Fixes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#miscellaneous" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        🔧 Miscellaneous
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
 </nav>
                   </div>
                 </div>
@@ -1631,20 +1596,8 @@
 
   <h1>Main</h1>
 
-<p>Changes since v0.10.1:</p>
-<h3 id="fixes">🐛 Fixes</h3>
-<ul>
-<li>Fix Keyboard and Mouse Idle report spam</li>
-<li>Keep controller input responsive when a feedback reader stalls
-  Move feedback writes off the USB/IP request loop. Bound each stream's queue and write time so a stalled reader cannot block controller input. Share callback registration across devices so an old stream cannot clear its replacement.<br />
-    thanks to @Pav-Osmolski</li>
-<li>Fix DualShock 4 build date and time fields<br />
-    thanks to @Pav-Osmolski</li>
-</ul>
-<h3 id="miscellaneous">🔧 Miscellaneous</h3>
-<ul>
-<li>Decrease report buffer 16 -&gt; 4</li>
-</ul>
+<p>Changes since v0.10.2:</p>
+<p>No changes yet.</p>
 
 
 
