@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/ncruces/zenity"
 )
@@ -20,6 +21,12 @@ const (
 )
 
 const SkippedVersionFile = "update-dismissed"
+
+var (
+	ErrUpdateRunning = errors.New("update already running")
+
+	updateMtx sync.Mutex
+)
 
 func CheckUpdate(t *Target, prerelease bool, dialog func(title, message string) Action) (availableVersion string, err error) {
 	r, err := latest(*t, prerelease)
@@ -41,7 +48,14 @@ func CheckUpdate(t *Target, prerelease bool, dialog func(title, message string) 
 	case ActionRemindLater:
 		t.Latest = available
 	case ActionUpdateNow:
-		writeDismissed(*t, available)
+		if t.isPortable() {
+			_, err = t.StartUpdate()
+			if err != nil {
+				return available, err
+			}
+
+			return available, ErrViiperRestartRequired
+		}
 
 		return available, update(*t, r.TagName)
 	case ActionSkipVersion:
@@ -49,6 +63,46 @@ func CheckUpdate(t *Target, prerelease bool, dialog func(title, message string) 
 	}
 
 	return available, nil
+}
+
+func (t Target) StartUpdate() (updatingTo string, err error) {
+	if !updateMtx.TryLock() {
+		return "", ErrUpdateRunning
+	}
+	defer updateMtx.Unlock()
+	r, err := latest(t, t.Prerelease)
+	if err != nil {
+		return "", err
+	}
+	if !ShouldUpdate(t.Version, r.version()) {
+		return "", nil
+	}
+	slog.Info("updating", "current", t.Version, "available", r.version())
+	t.TempDir, err = os.MkdirTemp(t.TempDir, "viiper-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(t.TempDir) //nolint:errcheck
+	exe, err := download(t, r.TagName)
+	if err != nil {
+		return "", err
+	}
+	err = copyFile(exe, t.Source)
+	if err != nil {
+		return "", err
+	}
+
+	return r.TagName, nil
+}
+
+func (t Target) isPortable() bool {
+	installed, err := os.Stat(t.Exe)
+	if err != nil {
+		return true
+	}
+	running, err := os.Stat(t.Source)
+
+	return err != nil || !os.SameFile(installed, running)
 }
 
 func ForgetUpdateChoice(t *Target) {

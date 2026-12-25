@@ -21,25 +21,27 @@ import (
 )
 
 const (
-	GitHubAPI    = "https://api.github.com/repos/Alia5/VIIPER"
-	GitHubAssets = "https://github.com/Alia5/VIIPER/releases/download"
-	apiTimeout   = 10 * time.Second
+	GitHubAPI       = "https://api.github.com/repos/Alia5/VIIPER"
+	GitHubAssets    = "https://github.com/Alia5/VIIPER/releases/download"
+	apiTimeout      = 10 * time.Second
+	downloadTimeout = 10 * time.Minute
 )
 
 //go:embed bundle
 var bundle embed.FS
 
 type Target struct {
-	Source    string
-	Exe       string
-	Version   string
-	Latest    string
-	API       string
-	Assets    string
-	TempDir   string
-	ConfigDir string
-	Quiet     bool
-	Launch    func(*exec.Cmd) error
+	Source     string
+	Exe        string
+	Version    string
+	Latest     string
+	Prerelease bool
+	API        string
+	Assets     string
+	TempDir    string
+	ConfigDir  string
+	Quiet      bool
+	Launch     func(*exec.Cmd) error
 }
 
 type step struct {
@@ -59,13 +61,17 @@ type release struct {
 }
 
 var (
-	ErrGoRun          = errors.New("cannot install from 'go run'")
-	ErrNoRelease      = errors.New("no release found")
-	ErrRebootRequired = errors.New("restart the system to finish installing USBIP")
-	ErrCanceled       = errors.New("VIIPER setup canceled")
+	ErrGoRun                 = errors.New("cannot install from 'go run'")
+	ErrNoRelease             = errors.New("no release found")
+	ErrRebootRequired        = errors.New("restart the system to finish installing USBIP")
+	ErrViiperRestartRequired = errors.New("VIIPER must restart to finish the update")
+	ErrCanceled              = errors.New("VIIPER setup canceled")
 
 	client = &http.Client{
 		Timeout: apiTimeout,
+	}
+	downloadClient = &http.Client{
+		Timeout: downloadTimeout,
 	}
 	versionRe = regexp.MustCompile(`v?(\d+(?:\.\d+)*)(?:-(\d+)-g[0-9a-f]+)?`)
 )
@@ -155,7 +161,7 @@ func downloadLatest(t *Target) error {
 func latest(t Target, prerelease bool) (release, error) {
 	url := t.API + "/releases/latest"
 	if prerelease {
-		url = t.API + "/releases?per_page=1"
+		url = t.API + "/releases"
 	}
 	resp, err := client.Get(url)
 	if err != nil {
@@ -180,7 +186,14 @@ func latest(t Target, prerelease bool) (release, error) {
 		return release{}, ErrNoRelease
 	}
 
-	return releases[0], nil
+	newest := releases[0]
+	for _, r := range releases[1:] {
+		if ShouldUpdate(newest.version(), r.version()) {
+			newest = r
+		}
+	}
+
+	return newest, nil
 }
 
 func download(t Target, tag string) (string, error) {
@@ -260,12 +273,17 @@ func copyFile(source, path string) error {
 		return err
 	}
 
-	return writeFile(path, content)
+	err = writeFile(path, content)
+	if err != nil {
+		_ = os.Rename(old, path)
+	}
+
+	return err
 }
 
 func downloadFile(url, path string) error {
 	slog.Info("downloading", "url", url)
-	resp, err := http.Get(url)
+	resp, err := downloadClient.Get(url)
 	if err != nil {
 		return err
 	}

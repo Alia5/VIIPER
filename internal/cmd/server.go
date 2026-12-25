@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Alia5/VIIPER/internal/configpaths"
+	"github.com/Alia5/VIIPER/internal/install"
 	"github.com/Alia5/VIIPER/internal/log"
 	"github.com/Alia5/VIIPER/internal/server/api"
 	"github.com/Alia5/VIIPER/internal/server/api/auth"
@@ -103,6 +104,9 @@ func (s *Server) StartServer(ctx context.Context, logger *slog.Logger, rawLogger
 	apiSrv := api.New(usbSrv, s.APIServerConfig.Addr, s.APIServerConfig, logger)
 	r := apiSrv.Router()
 	r.Register("ping", handler.Ping())
+	r.Register("update", handler.Update(update.Start, func() {
+		update.RestartViiper <- struct{}{}
+	}))
 	r.Register("bus/list", handler.BusList(usbSrv))
 	r.Register("bus/create", handler.BusCreate(usbSrv))
 	r.Register("bus/remove", handler.BusRemove(usbSrv))
@@ -147,6 +151,11 @@ func (s *Server) StartServer(ctx context.Context, logger *slog.Logger, rawLogger
 		_ = usbSrv.Close()
 		_ = <-usbErrCh // nolint
 		return nil
+	case <-update.RestartViiper:
+		apiSrv.Close()
+		_ = usbSrv.Close()
+		_ = <-usbErrCh // nolint
+		return install.ErrViiperRestartRequired
 	case err := <-usbErrCh:
 		if apiSrv != nil {
 			apiSrv.Close()

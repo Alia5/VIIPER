@@ -186,6 +186,23 @@ func DefaultExe() (string, error) {
 	return filepath.Join(local, "VIIPER", exeName), err
 }
 
+func InstalledExe() (string, error) {
+	key, err := registry.OpenKey(registry.CURRENT_USER, appsAndFeaturesKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return DefaultExe()
+	}
+	if err != nil {
+		return "", err
+	}
+	defer key.Close() //nolint:errcheck
+	dir, _, err := key.GetStringValue("InstallLocation")
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(dir, exeName), nil
+}
+
 func enableAutostart(t *Target) error {
 	cfgDir, err := configpaths.DefaultConfigDir()
 	if err != nil {
@@ -324,7 +341,7 @@ func Kill(exe string) error {
 		if err != nil {
 			return err
 		}
-		output, err := exec.Command("taskkill", "/PID", strconv.Itoa(pid), "/T", "/F").CombinedOutput()
+		output, err := exec.Command("taskkill", "/PID", strconv.Itoa(pid), "/F").CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("taskkill pid %d failed: %w: %s", pid, err, strings.TrimSpace(string(output)))
 		}

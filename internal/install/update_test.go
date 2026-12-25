@@ -231,7 +231,11 @@ func TestUpdateDialog(t *testing.T) {
 							defer githubServer.Close()
 
 							updateLaunched := false
+							exe := filepath.Join(t.TempDir(), "viiper")
+							require.NoError(t, os.WriteFile(exe, []byte("old"), 0o755))
 							target := &install.Target{
+								Source:    exe,
+								Exe:       exe,
 								Version:   tc.ownVersion,
 								API:       githubServer.URL,
 								Assets:    githubServer.URL + "/download",
@@ -269,6 +273,43 @@ func TestUpdateDialog(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUpdateNowPortable(t *testing.T) {
+	github := http.NewServeMux()
+	github.HandleFunc("GET /releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"tag_name":"v0.0.2"}`)
+	})
+	github.HandleFunc("GET /download/", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, "new")
+	})
+	githubServer := httptest.NewServer(github)
+	defer githubServer.Close()
+
+	exe := filepath.Join(t.TempDir(), "viiper")
+	require.NoError(t, os.WriteFile(exe, []byte("old"), 0o755))
+	target := &install.Target{
+		Source:    exe,
+		Exe:       filepath.Join(t.TempDir(), "viiper"),
+		Version:   "v0.0.1",
+		API:       githubServer.URL,
+		Assets:    githubServer.URL + "/download",
+		TempDir:   t.TempDir(),
+		ConfigDir: t.TempDir(),
+		Launch: func(*exec.Cmd) error {
+			t.Error("installer launched")
+
+			return nil
+		},
+	}
+	_, err := install.CheckUpdate(target, false, func(_, _ string) install.Action {
+		return install.ActionUpdateNow
+	})
+	assert.ErrorIs(t, err, install.ErrViiperRestartRequired)
+	assert.NoFileExists(t, filepath.Join(target.ConfigDir, install.SkippedVersionFile))
+	content, err := os.ReadFile(exe)
+	require.NoError(t, err)
+	assert.Equal(t, "new", string(content))
 }
 
 // func TestReal(t *testing.T) {

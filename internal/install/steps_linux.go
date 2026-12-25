@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -121,6 +122,23 @@ var (
 
 func DefaultExe() (string, error) {
 	return filepath.Join("/usr/local/bin", exeName), nil
+}
+
+func InstalledExe() (string, error) {
+	unit, err := os.ReadFile(servicePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return DefaultExe()
+	}
+	if err != nil {
+		return "", err
+	}
+	_, command, _ := strings.Cut(string(unit), "ExecStart=")
+	quotedExe, err := strconv.QuotedPrefix(command)
+	if err != nil {
+		return "", fmt.Errorf("ExecStart in %s: %w", servicePath, err)
+	}
+
+	return strconv.Unquote(quotedExe)
 }
 
 func requireRoot(*Target) error {

@@ -66,20 +66,28 @@ func main() {
 	if err != nil {
 		logger.Warn("no config dir, skipped update versions are not remembered", "error", err)
 	}
+	installedExe, err := install.InstalledExe()
+	if err != nil {
+		logger.Warn("failed to read the VIIPER install location", "error", err)
+	}
 	target := install.Target{
-		Source:    exe,
-		Version:   meta.Version,
-		API:       install.GitHubAPI,
-		Assets:    install.GitHubAssets,
-		TempDir:   os.TempDir(),
-		ConfigDir: configDir,
-		Launch:    (*exec.Cmd).Start,
+		Source:     exe,
+		Exe:        installedExe,
+		Version:    meta.Version,
+		Prerelease: cli.UpdateNotify == config.UpdateNotifyPrerelease,
+		API:        install.GitHubAPI,
+		Assets:     install.GitHubAssets,
+		TempDir:    os.TempDir(),
+		ConfigDir:  configDir,
+		Launch:     (*exec.Cmd).Start,
 	}
 	ctx.Bind(target)
 
 	update := tray.Update{
 		AvailableVersion: make(chan string, 1),
 		ShowDialog:       make(chan struct{}, 1),
+		Start:            target.StartUpdate,
+		RestartViiper:    make(chan struct{}, 1),
 	}
 	ctx.Bind(update)
 
@@ -97,6 +105,10 @@ func main() {
 					cli.UpdateNotify == config.UpdateNotifyPrerelease,
 					install.ShowUpdateMessage,
 				)
+				if errors.Is(err, install.ErrViiperRestartRequired) {
+					update.RestartViiper <- struct{}{}
+					return
+				}
 				if err != nil {
 					logger.Error("update check failed", "error", err)
 				}
@@ -113,6 +125,9 @@ func main() {
 
 	err = ctx.Run()
 	switch {
+	case errors.Is(err, install.ErrViiperRestartRequired):
+		logger.Info(err.Error())
+		err = install.RestartViiper(exe)
 	case errors.Is(err, install.ErrRebootRequired):
 		logger.Warn(err.Error())
 		ctx.Exit(install.ExitRebootRequired)
