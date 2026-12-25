@@ -160,6 +160,18 @@ The exception to this are the device-control and feedback streams, which are raw
 
     **Response:** `{ "server": "VIIPER", "version": "1.2.3[-dev-abcd]" }`
 
+#### `update` {.toc-anchor}
+
+??? info "update - Update VIIPER to the latest release"
+    **Request:** `update`
+
+    **Response:** `{ "version": "v1.2.3", "updatingTo": "v1.2.4" }`  
+    `updatingTo` is empty if VIIPER is up to date.
+
+    Prereleases are only installed with `--update-notify=prerelease`.
+
+    **Errors:** `409` if an update is already running, `500` if the release check, the download or replacing the executable failed
+
 #### `bus/list` {.toc-anchor}
 
 ??? info "bus/list - List all virtual bus IDs"
@@ -313,7 +325,7 @@ If you have ever worked with HTTP APIs, the errors and status codes will feel fa
 Error codes are basically HTTP carbon copies:
 
 | Status | Title | Cause | Example |
-|--------|-------|-------|---------|
+| -------- | ------- | ------- | --------- |
 | 400 | Bad Request | Invalid request format, missing payload, or invalid JSON | Missing device type in `bus/{id}/add`, invalid busId format |
 | 404 | Not Found | Resource does not exist | Bus ID not found, device ID not found |
 | 409 | Conflict | Resource already exists or cannot be modified | Bus ID already exists, auto-attach failure |
