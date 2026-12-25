@@ -9,6 +9,7 @@ import (
 	"github.com/Alia5/VIIPER/device/mouse"
 	"github.com/Alia5/VIIPER/internal/server/api"
 	"github.com/Alia5/VIIPER/internal/server/api/handler"
+	"github.com/Alia5/VIIPER/usbip"
 	"github.com/Alia5/VIIPER/viiperclient"
 	"github.com/Alia5/VIIPER/virtualbus"
 	"github.com/stretchr/testify/assert"
@@ -24,17 +25,6 @@ func TestInputReports(t *testing.T) {
 	}
 
 	cases := []testCase{
-		{
-			name: "No movement, no buttons",
-			inputState: mouse.InputState{
-				Buttons: 0,
-				DX:      0,
-				DY:      0,
-				Pan:     0,
-				Wheel:   0,
-			},
-			expectedReport: []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
-		},
 		{
 			name: "Left down",
 			inputState: mouse.InputState{
@@ -191,4 +181,25 @@ func TestInputReports(t *testing.T) {
 			assert.Equal(t, tc.expectedReport, got)
 		})
 	}
+}
+
+func TestNoReportWithoutChange(t *testing.T) {
+	m, err := mouse.New(t.Context(), nil)
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Nil(t, m.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+
+	leftDownMove := mouse.InputState{
+		Buttons: mouse.BtnLeft,
+		DX:      50,
+	}
+	m.UpdateInputState(leftDownMove)
+	assert.Equal(t, leftDownMove.BuildReport(), m.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+	assert.Nil(t, m.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+
+	leftUp := mouse.InputState{}
+	m.UpdateInputState(leftUp)
+	assert.Equal(t, leftUp.BuildReport(), m.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+	assert.Nil(t, m.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
 }

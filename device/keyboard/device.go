@@ -17,12 +17,13 @@ import (
 type Keyboard struct {
 	ctx context.Context
 
-	tick        uint64
-	stateMu     sync.Mutex
-	inputState  InputState
-	ledState    uint8
-	ledCallback func(LEDState)
-	descriptor  usb.Descriptor
+	tick          uint64
+	stateMu       sync.Mutex
+	inputState    InputState
+	reportedState InputState
+	ledState      uint8
+	ledCallback   func(LEDState)
+	descriptor    usb.Descriptor
 }
 
 // New returns a new Keyboard device.
@@ -76,8 +77,12 @@ func (k *Keyboard) HandleTransfer(ctx context.Context, ep uint32, dir uint32, ou
 		case 1: // 0x81 - keyboard input reports
 			atomic.AddUint64(&k.tick, 1)
 			k.stateMu.Lock()
+			defer k.stateMu.Unlock()
 			st := k.inputState
-			k.stateMu.Unlock()
+			if st == k.reportedState {
+				return nil
+			}
+			k.reportedState = st
 			return st.BuildReport()
 		default:
 			return nil

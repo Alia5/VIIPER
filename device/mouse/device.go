@@ -18,10 +18,11 @@ import (
 type Mouse struct {
 	ctx context.Context
 
-	tick       uint64
-	mtx        sync.Mutex
-	inputState InputState
-	descriptor usb.Descriptor
+	tick          uint64
+	mtx           sync.Mutex
+	inputState    InputState
+	reportedState InputState
+	descriptor    usb.Descriptor
 }
 
 // New returns a new Mouse device.
@@ -59,11 +60,15 @@ func (m *Mouse) HandleTransfer(ctx context.Context, ep uint32, dir uint32, out [
 		case 1: // 0x81 - main input reports
 			atomic.AddUint64(&m.tick, 1)
 			m.mtx.Lock()
+			defer m.mtx.Unlock()
 			st := m.inputState
+			if st == m.reportedState {
+				return nil
+			}
 			m.inputState = InputState{
 				Buttons: st.Buttons,
 			}
-			m.mtx.Unlock()
+			m.reportedState = m.inputState
 			return st.BuildReport()
 		default:
 			return nil

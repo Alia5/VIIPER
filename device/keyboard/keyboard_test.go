@@ -27,14 +27,6 @@ func TestInputReports(t *testing.T) {
 
 	cases := []testCase{
 		{
-			name: "No keys, no modifiers",
-			inputState: keyboard.InputState{
-				Modifiers: 0,
-				KeyBitmap: [32]uint8{},
-			},
-			expectedReport: []byte{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0},
-		},
-		{
 			name:           "C",
 			inputState:     keyboard.PressKey(keyboard.KeyC),
 			expectedReport: []byte{0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -211,4 +203,22 @@ func TestLEDs(t *testing.T) {
 			assert.Equal(t, tc.ledMask, buf[0])
 		})
 	}
+}
+
+func TestNoReportWithoutChange(t *testing.T) {
+	k, err := keyboard.New(t.Context(), nil)
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Nil(t, k.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+
+	cDown := keyboard.PressKey(keyboard.KeyC)
+	k.UpdateInputState(cDown)
+	assert.Equal(t, cDown.BuildReport(), k.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+	assert.Nil(t, k.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+
+	allUp := keyboard.InputState{}
+	k.UpdateInputState(allUp)
+	assert.Equal(t, allUp.BuildReport(), k.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
+	assert.Nil(t, k.HandleTransfer(t.Context(), 1, usbip.DirIn, nil))
 }
