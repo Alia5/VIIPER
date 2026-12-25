@@ -32,6 +32,10 @@ type Server struct {
 
 // Run is called by Kong when the server command is executed.
 func (s *Server) Run(logger *slog.Logger, rawLogger log.RawLogger, update tray.Update) error {
+	err := util.SetHighPriority()
+	if err != nil {
+		logger.Warn("high process priority not set", "error", err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return s.StartServer(ctx, logger, rawLogger, update)

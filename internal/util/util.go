@@ -14,3 +14,7 @@ func IsRunFromGUI() bool {
 func HideConsoleWindow() {
 	// No-op on non-Windows platforms
 }
+
+func SetHighPriority() error {
+	return nil
+}

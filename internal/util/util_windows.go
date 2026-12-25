@@ -46,6 +46,10 @@ func HideConsoleWindow() {
 	_, _, _ = procFreeConsole.Call()
 }
 
+func SetHighPriority() error {
+	return windows.SetPriorityClass(windows.CurrentProcess(), windows.HIGH_PRIORITY_CLASS)
+}
+
 func getParentProcessID() uint32 {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
