@@ -21,7 +21,7 @@ All command-line flags have corresponding environment variables for easier deplo
 | Environment Variable | CLI Flag | Default | Description |
 |---------------------|----------|---------|-------------|
 | `VIIPER_USB_ADDR` | `--usb.addr` | `:3241` | USBIP server listen address |
-| `VIIPER_USB_REPORT_BUFFER` | `--usb.report-buffer` | `0` | Input reports buffered per endpoint until the host polls; `0` sends only the latest |
+| `VIIPER_USB_REPORT_BUFFER` | `--usb.report-buffer` | `4` | Input reports buffered per endpoint until the host polls; `0` sends only the latest |
 | `VIIPER_API_ADDR` | `--api.addr` | `:3242` | API server listen address |
 | `VIIPER_API_DEVICE_HANDLER_TIMEOUT` | `--api.device-handler-timeout` | `5s` | Device handler auto-cleanup timeout |
 | `VIIPER_API_AUTO_ATTACH_LOCAL_CLIENT` | `--api.auto-attach-local-client` | `true` | Auto-attach exported devices to local usbip client |

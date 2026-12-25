@@ -9,7 +9,7 @@ typedef struct {
 	uint64_t connection_timeout_ms; // default 30000 (30s)
 	uint64_t device_handler_connect_timeout_ms; // default 5000 (5s)
 	uint32_t write_batch_flush_interval_ms; // default 1 (1ms)
-	uint32_t report_buffer; // default 16
+	uint32_t report_buffer; // default 4
 } USBServerConfig;
 
 typedef uintptr_t USBServerHandle;
@@ -62,7 +62,7 @@ func NewUSBServer(config *C.USBServerConfig, outHandle *C.USBServerHandle, logCa
 		busCleanupTimeout = 5 * time.Second
 	}
 	if reportBuffer == 0 {
-		reportBuffer = 16
+		reportBuffer = 4
 	}
 
 	var logger *slog.Logger

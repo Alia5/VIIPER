@@ -52,7 +52,7 @@ USBIP server listen address.
 Maximum number of input reports buffered per endpoint until the host polls.  
 `0` sends only the latest report: a newer report replaces one the host has not polled yet.
 
-**Default:** `16`  
+**Default:** `4`  
 **Environment Variable:** `VIIPER_USB_REPORT_BUFFER`
 
 ### `--api.addr`
