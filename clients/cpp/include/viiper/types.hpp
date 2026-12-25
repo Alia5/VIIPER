@@ -14,6 +14,7 @@ namespace viiper
 
     struct Apierror;
     struct Pingresponse;
+    struct Updateresponse;
     struct Buslistresponse;
     struct Buscreateresponse;
     struct Busremoveresponse;
@@ -71,6 +72,28 @@ namespace viiper
             json_type j;
             j["server"] = server;
             j["version"] = version;
+            return j;
+        }
+    };
+
+    struct Updateresponse
+    {
+        std::string version;
+        std::string updatingto; // version VIIPER is updating to, empty if it is up to date
+
+        static Updateresponse from_json(const json_type &j)
+        {
+            Updateresponse result;
+            result.version = j.value("version", std::string{});
+            result.updatingto = j.value("updatingTo", std::string{});
+            return result;
+        }
+
+        [[nodiscard]] json_type to_json() const
+        {
+            json_type j;
+            j["version"] = version;
+            j["updatingTo"] = updatingto;
             return j;
         }
     };

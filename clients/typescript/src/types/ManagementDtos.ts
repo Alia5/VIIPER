@@ -21,6 +21,15 @@ export interface PingResponse {
 }
 
 
+export interface UpdateResponse {
+  version: string;
+
+  /** Version VIIPER is updating to, empty if it is up to date */
+  updatingTo: string;
+
+}
+
+
 // BusListResponse DTO
 export interface BusListResponse {
   buses: number[];

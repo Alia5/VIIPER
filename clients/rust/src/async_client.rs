@@ -186,6 +186,13 @@ impl AsyncViiperClient {
         self.do_request(&path, payload.as_deref()).await
     }
 
+    /// Updates VIIPER to the latest release. `updating_to` in the response is empty if VIIPER is up to date.
+    pub async fn update(&self) -> Result<UpdateResponse, ViiperError> {
+        let path = "update".to_string();
+        let payload: Option<String> = None;
+        self.do_request(&path, payload.as_deref()).await
+    }
+
     /// BusList: bus/list -> BusListResponse
     pub async fn bus_list(&self) -> Result<BusListResponse, ViiperError> {
         let path = "bus/list".to_string();

@@ -36,6 +36,23 @@ public class PingResponse
 
 
 /// <summary>
+/// Running version and the version VIIPER is updating to
+/// </summary>
+public class UpdateResponse
+{
+    [JsonPropertyName("version")]
+    public required string Version { get; set; }
+
+    /// <summary>
+    /// Empty if VIIPER is up to date
+    /// </summary>
+    [JsonPropertyName("updatingTo")]
+    public required string UpdatingTo { get; set; }
+
+}
+
+
+/// <summary>
 /// BusListResponse DTO
 /// </summary>
 public class BusListResponse

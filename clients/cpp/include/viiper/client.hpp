@@ -53,6 +53,17 @@ namespace viiper
             return Pingresponse::from_json(response.value());
         }
 
+        // Updates VIIPER to the latest release. updatingto in the response is empty if VIIPER is up to date.
+        Result<Updateresponse> update()
+        {
+            const std::string path = "update";
+            const std::string payload_str;
+            auto response = do_request(path, payload_str);
+            if (response.is_error())
+                return response.error();
+            return Updateresponse::from_json(response.value());
+        }
+
         // BusList: bus/list
         Result<Buslistresponse> buslist()
         {

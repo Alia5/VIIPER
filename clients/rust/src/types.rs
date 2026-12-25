@@ -23,6 +23,17 @@ pub struct PingResponse {
 }
 
 
+/// Running version and the version VIIPER is updating to
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateResponse {
+    pub version: String,
+
+    /// Empty if VIIPER is up to date
+    pub updating_to: String,
+}
+
+
 /// BusListResponse DTO
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

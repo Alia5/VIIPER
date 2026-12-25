@@ -36,6 +36,15 @@ export class ViiperClient {
 	}
 
 	/**
+	 * Updates VIIPER to the latest release. `updatingTo` in the response is empty if VIIPER is up to date.
+	 */
+	async update(): Promise<Types.UpdateResponse> {
+		const path = `update`;
+		const payload: string = '';
+		return await this.sendRequest<Types.UpdateResponse>(path, payload);
+	}
+
+	/**
 	 * BusList: bus/list
 	 */
 	async buslist(): Promise<Types.BusListResponse> {
@@ -138,7 +147,7 @@ export class ViiperClient {
 			});
 
 			socket.on('error', reject);
-			socket.on('end', () => {/* noop */});
+			socket.on('close', () => reject(new Error('VIIPER closed the connection without answering')));
 		});
 	}
 

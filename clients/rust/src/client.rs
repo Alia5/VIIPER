@@ -1,7 +1,7 @@
 use crate::error::{ProblemJson, ViiperError};
 use crate::types::*;
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream, Shutdown};
+use std::net::{Shutdown, SocketAddr, TcpStream};
 
 /// Stream wrapper that can be either plain or encrypted
 enum StreamWrapper {
@@ -16,7 +16,7 @@ impl StreamWrapper {
             StreamWrapper::Encrypted(s) => Ok(StreamWrapper::Encrypted(s.try_clone()?)),
         }
     }
-    
+
     fn shutdown(&self, how: Shutdown) -> std::io::Result<()> {
         match self {
             StreamWrapper::Plain(s) => s.shutdown(how),
@@ -41,7 +41,7 @@ impl Write for StreamWrapper {
             StreamWrapper::Encrypted(s) => s.write(buf),
         }
     }
-    
+
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
             StreamWrapper::Plain(s) => s.flush(),
@@ -59,13 +59,20 @@ pub struct ViiperClient {
 impl ViiperClient {
     /// Create a new VIIPER client connecting to the specified address.
     pub fn new(addr: SocketAddr) -> Self {
-        Self { addr, password: None }
+        Self {
+            addr,
+            password: None,
+        }
     }
 
     /// Create a new VIIPER client with password authentication.
     /// Empty password string explicitly means no authentication.
     pub fn new_with_password(addr: SocketAddr, password: String) -> Self {
-        let password = if password.is_empty() { None } else { Some(password) };
+        let password = if password.is_empty() {
+            None
+        } else {
+            Some(password)
+        };
         Self { addr, password }
     }
 
@@ -113,6 +120,13 @@ impl ViiperClient {
         self.do_request(&path, payload.as_deref())
     }
 
+    /// Updates VIIPER to the latest release. `updating_to` in the response is empty if VIIPER is up to date.
+    pub fn update(&self) -> Result<UpdateResponse, ViiperError> {
+        let path = "update".to_string();
+        let payload: Option<String> = None;
+        self.do_request(&path, payload.as_deref())
+    }
+
     /// BusList: bus/list -> BusListResponse
     pub fn bus_list(&self) -> Result<BusListResponse, ViiperError> {
         let path = "bus/list".to_string();
@@ -142,14 +156,22 @@ impl ViiperClient {
     }
 
     /// BusDeviceAdd: bus/{id}/add -> Device
-    pub fn bus_device_add(&self, id: u32, device_create_request: &DeviceCreateRequest) -> Result<Device, ViiperError> {
+    pub fn bus_device_add(
+        &self,
+        id: u32,
+        device_create_request: &DeviceCreateRequest,
+    ) -> Result<Device, ViiperError> {
         let path = format!("bus/{}/add", id);
         let payload = Some(serde_json::to_string(&device_create_request)?);
         self.do_request(&path, payload.as_deref())
     }
 
     /// BusDeviceRemove: bus/{id}/remove -> DeviceRemoveResponse
-    pub fn bus_device_remove(&self, id: u32, string: Option<&str>) -> Result<DeviceRemoveResponse, ViiperError> {
+    pub fn bus_device_remove(
+        &self,
+        id: u32,
+        string: Option<&str>,
+    ) -> Result<DeviceRemoveResponse, ViiperError> {
         let path = format!("bus/{}/remove", id);
         let payload = string.map(|s| s.to_string());
         self.do_request(&path, payload.as_deref())
@@ -169,19 +191,24 @@ pub struct DeviceStream {
 }
 
 impl DeviceStream {
-    pub fn connect(addr: SocketAddr, bus_id: u32, dev_id: &str, password: Option<&str>) -> Result<Self, ViiperError> {
+    pub fn connect(
+        addr: SocketAddr,
+        bus_id: u32,
+        dev_id: &str,
+        password: Option<&str>,
+    ) -> Result<Self, ViiperError> {
         let tcp_stream = TcpStream::connect(addr)?;
-		tcp_stream.set_nodelay(true)?;
-		
-		let mut stream = if let Some(pwd) = password {
-		    StreamWrapper::Encrypted(crate::auth::perform_handshake(tcp_stream, pwd)?)
-		} else {
-		    StreamWrapper::Plain(tcp_stream)
-		};
-		
-		let handshake = format!("bus/{}/{}\0", bus_id, dev_id);
+        tcp_stream.set_nodelay(true)?;
+
+        let mut stream = if let Some(pwd) = password {
+            StreamWrapper::Encrypted(crate::auth::perform_handshake(tcp_stream, pwd)?)
+        } else {
+            StreamWrapper::Plain(tcp_stream)
+        };
+
+        let handshake = format!("bus/{}/{}\0", bus_id, dev_id);
         stream.write_all(handshake.as_bytes())?;
-        Ok(Self { 
+        Ok(Self {
             stream,
             output_thread: None,
             disconnect_callback: None,
@@ -204,7 +231,9 @@ impl DeviceStream {
         F: FnMut(&mut dyn std::io::BufRead) -> std::io::Result<()> + Send + 'static,
     {
         if self.output_thread.is_some() {
-            return Err(ViiperError::UnexpectedResponse("Output callback already registered".into()));
+            return Err(ViiperError::UnexpectedResponse(
+                "Output callback already registered".into(),
+            ));
         }
 
         let stream = self.stream.try_clone()?;
