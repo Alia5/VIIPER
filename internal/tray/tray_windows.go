@@ -26,57 +26,58 @@ const (
 )
 
 func Run(ctx context.Context, shutdown func(), update Update) {
-	go systray.Run(func() {
+	go func() {
 		runtime.LockOSThread()
+		systray.Run(func() {
+			systray.SetIcon(trayIcon)
+			systray.SetTooltip("VIIPER")
 
-		systray.SetIcon(trayIcon)
-		systray.SetTooltip("VIIPER")
+			infoStr := fmt.Sprintf("VIIPER - %s", meta.Version)
+			versionItem := systray.AddMenuItem(infoStr, infoStr)
+			versionItem.Disable()
 
-		infoStr := fmt.Sprintf("VIIPER - %s", meta.Version)
-		versionItem := systray.AddMenuItem(infoStr, infoStr)
-		versionItem.Disable()
+			updateAvailableItem := systray.AddMenuItem("", "")
+			updateAvailableItem.Hide()
 
-		updateAvailableItem := systray.AddMenuItem("", "")
-		updateAvailableItem.Hide()
+			systray.AddSeparator()
 
-		systray.AddSeparator()
+			autoStartItem := systray.AddMenuItemCheckbox("Run at startup", "", autoStartEnabled())
 
-		autoStartItem := systray.AddMenuItemCheckbox("Run at startup", "", autoStartEnabled())
+			systray.AddSeparator()
 
-		systray.AddSeparator()
+			exitItem := systray.AddMenuItem("Quit", "Exit VIIPER")
 
-		exitItem := systray.AddMenuItem("Quit", "Exit VIIPER")
-
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case availableVersion := <-update.AvailableVersion:
-					title := fmt.Sprintf("⬆️ Update available: %s", availableVersion)
-					updateAvailableItem.SetTitle(title)
-					updateAvailableItem.SetTooltip(title)
-					updateAvailableItem.Show()
-				case <-updateAvailableItem.ClickedCh:
+			go func() {
+				for {
 					select {
-					case update.ShowDialog <- struct{}{}:
-					default:
+					case <-ctx.Done():
+						return
+					case availableVersion := <-update.AvailableVersion:
+						title := fmt.Sprintf("⬆️ Update available: %s", availableVersion)
+						updateAvailableItem.SetTitle(title)
+						updateAvailableItem.SetTooltip(title)
+						updateAvailableItem.Show()
+					case <-updateAvailableItem.ClickedCh:
+						select {
+						case update.ShowDialog <- struct{}{}:
+						default:
+						}
+					case <-autoStartItem.ClickedCh:
+						if toggleAutoStart() {
+							autoStartItem.Check()
+						} else {
+							autoStartItem.Uncheck()
+						}
+					case <-exitItem.ClickedCh:
+						systray.Quit()
+						shutdown()
+						return
 					}
-				case <-autoStartItem.ClickedCh:
-					if toggleAutoStart() {
-						autoStartItem.Check()
-					} else {
-						autoStartItem.Uncheck()
-					}
-				case <-exitItem.ClickedCh:
-					systray.Quit()
-					shutdown()
-					return
 				}
-			}
-		}()
+			}()
 
-	}, func() {})
+		}, func() {})
+	}()
 }
 
 func autoStartEnabled() bool {
