@@ -914,6 +914,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        update
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#buslist" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1920,6 +1931,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        update
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#buslist" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2270,6 +2292,15 @@ All requests must be terminated with a null byte (unless otherwise noted).</p>
 <summary>ping - Simple identity and version check</summary>
 <p><strong>Request:</strong> <code>ping</code></p>
 <p><strong>Response:</strong> <code>{ "server": "VIIPER", "version": "1.2.3[-dev-abcd]" }</code></p>
+</details>
+<h4 class="toc-anchor" id="update"><code>update</code></h4>
+<details class="info">
+<summary>update - Update VIIPER to the latest release</summary>
+<p><strong>Request:</strong> <code>update</code></p>
+<p><strong>Response:</strong> <code>{ "version": "v1.2.3", "updatingTo": "v1.2.4" }</code><br />
+<code>updatingTo</code> is empty if VIIPER is up to date.</p>
+<p>Prereleases are only installed with <code>--update-notify=prerelease</code>.</p>
+<p><strong>Errors:</strong> <code>409</code> if an update is already running, <code>500</code> if the release check, the download or replacing the executable failed</p>
 </details>
 <h4 class="toc-anchor" id="buslist"><code>bus/list</code></h4>
 <details class="info">
