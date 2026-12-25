@@ -45,6 +45,24 @@ func (c *Client) PingCtx(ctx context.Context) (*PingResponse, error) {
 	return parse[PingResponse](raw)
 }
 
+// Update updates VIIPER to the latest release.
+// UpdatingTo in the response is empty if VIIPER is up to date.
+func (c *Client) Update() (*UpdateResponse, error) {
+	return c.UpdateCtx(context.Background())
+}
+
+// UpdateCtx is the context-aware version of Update.
+func (c *Client) UpdateCtx(ctx context.Context) (*UpdateResponse, error) {
+	const path = "update"
+	transport := *c.transport
+	transport.cfg.ReadTimeout = 0
+	raw, err := transport.DoCtx(ctx, path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return parse[UpdateResponse](raw)
+}
+
 // BusCreate creates a new virtual USB bus with the specified bus number.
 // Returns the created bus ID or an error if the bus number is already allocated.
 func (c *Client) BusCreate(busID uint32) (*BusCreateResponse, error) {

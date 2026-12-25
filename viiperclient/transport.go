@@ -2,6 +2,7 @@ package viiperclient
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -102,6 +103,10 @@ func (t *Transport) DoCtx(ctx context.Context, path string, payload any, pathPar
 		return "", fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close() //nolint:errcheck
+	dialed := conn
+	defer context.AfterFunc(ctx, func() {
+		_ = dialed.Close()
+	})()
 
 	if tcpConn, ok := conn.(*net.TCPConn); ok {
 		if err := tcpConn.SetNoDelay(true); err != nil {
@@ -143,7 +148,7 @@ func (t *Transport) DoCtx(ctx context.Context, path string, payload any, pathPar
 	}
 	respBytes, err := io.ReadAll(conn)
 	if err != nil && len(respBytes) == 0 {
-		return "", fmt.Errorf("read: %w", err)
+		return "", fmt.Errorf("read: %w", cmp.Or(ctx.Err(), err))
 	}
 	resp := string(respBytes)
 

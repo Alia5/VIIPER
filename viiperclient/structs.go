@@ -37,6 +37,11 @@ type PingResponse struct {
 	Version string `json:"version"`
 }
 
+type UpdateResponse struct {
+	Version    string `json:"version"`
+	UpdatingTo string `json:"updatingTo"`
+}
+
 type BusListResponse struct {
 	Buses []uint32 `json:"buses"`
 }
