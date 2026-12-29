@@ -18,13 +18,14 @@ var (
 
 	usbipInstallCommands = map[string]string{
 		"pacman": "pacman -S --noconfirm usbip",
-		"apt":    "apt update && apt install -y linux-tools-generic",
+		"apt":    "apt update && (apt install -y linux-tools-$(uname -r) || apt install -y usbip)",
 		"dnf":    "dnf install -y usbip",
 	}
 )
 
 func installUsbip(*Target) error {
-	_, err := exec.LookPath("usbip")
+	// Ubuntu's usbip is a wrapper that fails when the tools for the running kernel are missing.
+	err := exec.Command("usbip", "version").Run()
 	if err != nil {
 		err = installUsbipPackage()
 		if err != nil {
