@@ -2740,12 +2740,12 @@ while helper conversions use fixed scale factors.</p>
 <li><code>AccelCountsPerMS2 = 835.07</code></li>
 </ul>
 <p>Gyro (degrees/second):</p>
-<div class="highlight"><pre><span></span><code>raw_gyro = round(gyro_dps * GyroCountsPerDps)
-gyro_dps = raw_gyro / GyroCountsPerDps
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>raw_gyro = round(gyro_dps * GyroCountsPerDps)
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gyro_dps = raw_gyro / GyroCountsPerDps
 </code></pre></div>
 <p>Accelerometer (m/s2):</p>
-<div class="highlight"><pre><span></span><code>raw_accel = round(accel_ms2 * AccelCountsPerMS2)
-accel_ms2 = raw_accel / AccelCountsPerMS2
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>raw_accel = round(accel_ms2 * AccelCountsPerMS2)
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>accel_ms2 = raw_accel / AccelCountsPerMS2
 </code></pre></div>
 <p>On device creation, VIIPER initializes the accelerometer to a controller
 lying flat with gravity downwards (<code>AccelZ = -8192</code>, i.e. roughly -1g).</p>

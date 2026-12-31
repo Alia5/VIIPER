@@ -2309,12 +2309,12 @@ to avoid float serialization differences across client languages.</p>
 <li><code>AccelCountsPerMS2 = 835.07</code></li>
 </ul>
 <p>Gyro (degrees/second):</p>
-<div class="highlight"><pre><span></span><code>raw_gyro = round(gyro_dps * GyroCountsPerDps)
-gyro_dps = raw_gyro / GyroCountsPerDps
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>raw_gyro = round(gyro_dps * GyroCountsPerDps)
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>gyro_dps = raw_gyro / GyroCountsPerDps
 </code></pre></div>
 <p>Accelerometer (m/s2):</p>
-<div class="highlight"><pre><span></span><code>raw_accel = round(accel_ms2 * AccelCountsPerMS2)
-accel_ms2 = raw_accel / AccelCountsPerMS2
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>raw_accel = round(accel_ms2 * AccelCountsPerMS2)
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>accel_ms2 = raw_accel / AccelCountsPerMS2
 </code></pre></div>
 <p>With the default scales:</p>
 <ul>
